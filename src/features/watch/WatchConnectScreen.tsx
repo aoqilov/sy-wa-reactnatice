@@ -1,13 +1,18 @@
 import Octicons from "@expo/vector-icons/Octicons";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, ScrollView, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CusButton, CusCard, CusImage, CusListItem, CusText } from "@/components/ui";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 import { type LastWatch, loadLastWatch } from "@/shared/watch/last-watch";
-import { rememberWatchName, useWatchConnection } from "@/shared/watch/watch-connection";
+import {
+  type DisconnectAllResult,
+  disconnectAllWatches,
+  rememberWatchName,
+  useWatchConnection,
+} from "@/shared/watch/watch-connection";
 import { useWatchLog } from "@/shared/watch/watch-log";
 import { type ScanProblem, useWatchScanner } from "@/shared/watch/use-watch-scanner";
 
@@ -21,6 +26,15 @@ const PROBLEM_TEXT = {
   error: "watchConnect.problem.error",
 } as const satisfies Record<ScanProblem, string>;
 
+/** Telefonning Bluetooth sozlamalari (Android); iOS'da ilova sozlamalari (Bluetooth sahifasiga to'g'ridan-to'g'ri yo'l yo'q). */
+function openBluetoothSettings() {
+  if (Platform.OS === "android") {
+    Linking.sendIntent("android.settings.BLUETOOTH_SETTINGS").catch(() => Linking.openSettings());
+  } else {
+    Linking.openSettings().catch(() => {});
+  }
+}
+
 // Soat ulanmaguncha butun ilovani to'sib turadigan to'liq ekranli sahifa (widgets/watch-gate).
 // Soatni Bluetooth orqali topib ulaydi.
 export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
@@ -31,6 +45,9 @@ export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
   const log = useWatchLog();
   const [showLog, setShowLog] = useState(false);
   const [last, setLast] = useState<LastWatch | null>(null);
+  // "Hamma soatlarni uzish": jarayon va natija (sahifa tepasida ko'rinadi).
+  const [unpairing, setUnpairing] = useState(false);
+  const [unpairResult, setUnpairResult] = useState<DisconnectAllResult | null>(null);
   const muted = useThemeColor("muted", "#6B7385");
 
   useEffect(() => {
@@ -42,6 +59,16 @@ export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
   // Bluetooth o'chiq/o'chirilgan — xato emas: qizil o'rniga oddiy matn va "Bluetooth'ni yoqish" tugmasi.
   const bluetoothOff = reason === "bluetoothOff" || scanner.problem === "bluetoothOff";
 
+  const disconnectAll = () => {
+    if (unpairing) return;
+    scanner.retry(); // skan to'xtaydi, topilganlar ro'yxati tozalanadi
+    setUnpairResult(null);
+    setUnpairing(true);
+    disconnectAllWatches()
+      .then(setUnpairResult)
+      .finally(() => setUnpairing(false));
+  };
+
   return (
     <ScrollView
       className="flex-1 bg-background"
@@ -49,6 +76,44 @@ export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
       contentContainerStyle={{ paddingTop: insets.top + 40, paddingBottom: insets.bottom + 32 }}
       keyboardShouldPersistTaps="handled"
     >
+      {/* Sahifa boshida: telefonga ulangan hamma soatlarni uzish (soat boshqa telefon/ilovaga ulanib qolganda) */}
+      {!unavailable ? (
+        <View className="mb-4 w-full gap-2 rounded-2xl border border-border bg-surface p-3">
+          <CusButton
+            title={unpairing ? t("watchConnect.disconnectAll.working") : t("watchConnect.disconnectAll")}
+            variant="outline"
+            loading={unpairing}
+            disabled={unpairing}
+            onPress={disconnectAll}
+          />
+          {unpairResult === null ? (
+            <CusText variant="caption" tone="muted" className="text-center">
+              {t("watchConnect.disconnectAll.hint")}
+            </CusText>
+          ) : !unpairResult.ok ? (
+            <CusText tone="warning" className="text-center">
+              {t("watchConnect.disconnectAll.outdated")}
+            </CusText>
+          ) : unpairResult.left.length > 0 ? (
+            <View className="gap-2">
+              <CusText tone="warning" className="text-center">
+                {t("watchConnect.disconnectAll.left", { names: unpairResult.left.join(", ") })}
+              </CusText>
+              <CusButton
+                title={t("watchConnect.openBluetooth")}
+                variant="ghost"
+                size="sm"
+                onPress={openBluetoothSettings}
+              />
+            </View>
+          ) : (
+            <CusText tone="success" className="text-center">
+              {t("watchConnect.disconnectAll.done")}
+            </CusText>
+          )}
+        </View>
+      ) : null}
+
       {/* Ilova ikonkasi; ulanayotganda ustida spinner */}
       <View className="h-24 w-24 items-center justify-center">
         <CusImage source={APP_ICON} contentFit="contain" className="h-24 w-24 rounded-3xl" />

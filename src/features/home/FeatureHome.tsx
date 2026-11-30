@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 
 import { CusScrollView, CusText } from "@/components/ui";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
+import { useT } from "@/shared/i18n/use-t";
 
 import { Metric } from "./api/get-metrics";
 import { ActivitySlider } from "./components/activity-slider";
@@ -32,6 +33,7 @@ const openMeasure = (metric: string) =>
 
 // Bosh sahifa: tepada Qadamlar va Uyqu slayderi, ostida o'lchov kartalari to'ri. O'lchash har kartaning o'z sahifasida.
 function HomeContent({ metrics }: { metrics: Metric[] }) {
+  const t = useT();
   // Faqat kartalardagi oxirgi natijalar uchun (o'lchash bu yerda boshlanmaydi). O'lchov sahifasida saqlangan natija
   // `subscribeReadings` orqali shu yerga ham keladi.
   const { items } = useMeasurement(metrics);
@@ -47,15 +49,15 @@ function HomeContent({ metrics }: { metrics: Metric[] }) {
     <View className="flex-1 bg-background">
       <CusScrollView className="flex-1" contentContainerStyle={{ paddingBottom: tabBarSpace }}>
         <View className="px-4 pb-3 pt-5">
-          <CusText variant="title">Sog&apos;lig&apos;im</CusText>
+          <CusText variant="title">{t("home.title")}</CusText>
         </View>
 
         <ActivitySlider />
 
         <View className="gap-1 px-4 pb-1 pt-5">
-          <CusText variant="heading">O&apos;lchovlar</CusText>
+          <CusText variant="heading">{t("home.measurements")}</CusText>
           <CusText variant="caption" tone="muted">
-            Kartani bosing: o&apos;lchash va bugungi natijalar
+            {t("home.measurementsHint")}
           </CusText>
         </View>
 

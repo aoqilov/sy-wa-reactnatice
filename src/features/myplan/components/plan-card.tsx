@@ -3,10 +3,11 @@ import { View } from "react-native";
 
 import { CusCard, CusSwitch, CusText } from "@/components/ui";
 import type { Metric } from "@/features/home/api/get-metrics";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { Plan } from "../api/plans";
-import { intervalText, nextRun, perDay, windowText } from "../lib/schedule";
+import { capitalize, intervalText, nextRun, perDay, windowText } from "../lib/schedule";
 
 type Props = {
   plan: Plan;
@@ -19,6 +20,7 @@ type Props = {
 // Bitta reja: o'lchov nomi, interval va vaqt oynasi, kuniga nechta o'lchov va keyingi o'lchov vaqti.
 export function PlanCard({ plan, metric, now, onEdit, onToggle }: Props) {
   const primary = useThemeColor("primary", "#1E6FEB");
+  const t = useT();
 
   return (
     <CusCard onPress={onEdit} className={`gap-2 ${plan.enabled ? "" : "opacity-60"}`}>
@@ -33,11 +35,14 @@ export function PlanCard({ plan, metric, now, onEdit, onToggle }: Props) {
       </View>
 
       <CusText className="font-semibold">
-        Har {intervalText(plan.intervalMin)} · {windowText(plan.startMin, plan.endMin)}
+        {capitalize(intervalText(plan.intervalMin, t))} · {windowText(plan.startMin, plan.endMin, t)}
       </CusText>
       <CusText variant="caption" tone="muted">
-        Kuniga ~{perDay(plan.intervalMin, plan.startMin, plan.endMin)} ta o&apos;lchov
-        {plan.enabled ? ` · Keyingisi: ${nextRun(now, plan.intervalMin, plan.startMin, plan.endMin)}` : " · To'xtatilgan"}
+        {t("plan.perDay", { n: perDay(plan.intervalMin, plan.startMin, plan.endMin) })}
+        {" · "}
+        {plan.enabled
+          ? t("plan.next", { v: nextRun(now, t, plan.intervalMin, plan.startMin, plan.endMin) })
+          : t("plan.paused")}
       </CusText>
     </CusCard>
   );

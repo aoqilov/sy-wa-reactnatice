@@ -2,7 +2,7 @@
   "expo": {
     "name": "Synapse Watch",
     "slug": "synapse-watch",
-    "owner": "organizationn-1",
+    "owner": "organization-2",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -13,7 +13,9 @@
       "bundleIdentifier": "uz.synapse.watch",
       "infoPlist": {
         "NSBluetoothAlwaysUsageDescription": "Ilova soatga Bluetooth orqali ulanib, o'lchovlarni va ma'lumotlarni oladi.",
-        "UIBackgroundModes": ["bluetooth-central"]
+        "UIBackgroundModes": [
+          "bluetooth-central"
+        ]
       }
     },
     "android": {
@@ -27,7 +29,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -58,7 +60,7 @@
         }
       },
       "eas": {
-        "projectId": "435188e9-90e3-44cd-a157-64af8abde30e"
+        "projectId": "ad8cac1a-8d0b-4b9f-bfa8-b6cbe37a3c8d"
       }
     }
   }

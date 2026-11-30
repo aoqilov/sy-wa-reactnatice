@@ -1,15 +1,16 @@
 import type { Metric, MetricStatus } from "@/features/home/api/get-metrics";
+import type { Translate } from "@/shared/i18n/use-t";
 
 import { DECIMALS, formatNums, HistoryReading, statusOf } from "../api/get-history";
 
 export type Period = "today" | "yesterday" | "3d" | "7d" | "15d";
 
-export const PERIODS: { value: Period; label: string }[] = [
-  { value: "today", label: "Bugun" },
-  { value: "yesterday", label: "Kecha" },
-  { value: "3d", label: "3 kun" },
-  { value: "7d", label: "7 kun" },
-  { value: "15d", label: "15 kun" },
+export const PERIODS: { value: Period; label: (t: Translate) => string }[] = [
+  { value: "today", label: (t) => t("common.today") },
+  { value: "yesterday", label: (t) => t("common.yesterday") },
+  { value: "3d", label: (t) => t("period.days", { n: 3 }) },
+  { value: "7d", label: (t) => t("period.days", { n: 7 }) },
+  { value: "15d", label: (t) => t("period.days", { n: 15 }) },
 ];
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

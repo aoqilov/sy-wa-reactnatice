@@ -7,13 +7,16 @@ import { CusButton, CusPageHeader, CusScrollView, CusText } from "@/components/u
 import { EcgLiveStrip } from "@/features/ecg";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
+import { useWatchConnection } from "@/shared/watch/watch-connection";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
 import type { Metric, MetricKey, MetricStatus } from "./api/get-metrics";
+import { LowBatteryOverlay } from "./components/low-battery-overlay";
 import { MeasureCircle } from "./components/measure-circle";
 import { METRIC_COLORS } from "./constants/metric-colors";
 import { useMeasurement } from "./hooks/use-measurement";
 import { useMetrics } from "./hooks/use-metrics";
+import { localizeLabel } from "./lib/labels";
 import type { StoredReading } from "./lib/readings";
 import { MetricGuideSheet } from "./modals/metric-guide-sheet";
 
@@ -28,6 +31,10 @@ const hhmm = (at: number) => {
   const d = new Date(at);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+// Ko'p quvvat oladigan o'lchovlar (nasos, EKG elektrodi, tana tarkibi): batareya shundan past bo'lsa boshlanmaydi.
+const LOW_BATTERY_METRICS: readonly MetricKey[] = ["pressurePump", "ecg", "bodyComp"];
+const MIN_BATTERY = 25;
+
 const startOfToday = () => {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -49,6 +56,7 @@ export function FeatureMeasure({ metric }: { metric: string }) {
 function MetricPage({ metricKey }: { metricKey: string }) {
   const { metrics, loading } = useMetrics();
   const known = metrics.find((m) => m.key === metricKey);
+  const t = useT();
 
   if (loading) {
     return (
@@ -60,9 +68,9 @@ function MetricPage({ metricKey }: { metricKey: string }) {
   if (!known) {
     return (
       <View className="flex-1 bg-background">
-        <CusPageHeader title="O'lchov" fallbackHref="/" />
+        <CusPageHeader title={t("measure.page.title")} fallbackHref="/" />
         <CusText tone="muted" className="p-6 text-center">
-          Bunday o&apos;lchov yo&apos;q
+          {t("measure.page.unknown")}
         </CusText>
       </View>
     );
@@ -78,6 +86,9 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
   const t = useT();
   const primary = useThemeColor("primary", "#1E6FEB");
   const tabBarSpace = useTabBarSpace();
+  const { battery } = useWatchConnection();
+  // Batareya hali o'qilmagan bo'lsa (null) bloklamaymiz: ulangan zahoti sahifa bekorga yopilmasin.
+  const lowBattery = LOW_BATTERY_METRICS.includes(metricKey) && battery !== null && battery < MIN_BATTERY;
   const [guideOpen, setGuideOpen] = useState(false);
   // "Bugun" chegarasi sahifa ochilganda bir marta olinadi (render paytida Date.now() chaqirilmasin).
   const [todayFrom] = useState(startOfToday);
@@ -91,7 +102,7 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
         right={
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Qanday o'lchanadi?"
+            accessibilityLabel={t("measure.page.how")}
             onPress={() => setGuideOpen(true)}
             hitSlop={8}
             className="h-11 w-11 items-center justify-center rounded-full active:bg-surface-alt"
@@ -106,7 +117,7 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
         <View className="items-center gap-1 px-6 pt-1">
           <CusText className="text-center text-2xl font-bold">{current.title}</CusText>
           <CusText tone="muted" className="text-center">
-            {`Me'yor: ${current.normalRange}`}
+            {t("measure.page.norm", { v: current.normalRange })}
           </CusText>
         </View>
 
@@ -116,7 +127,7 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
             measuring={measuring}
             progress={progress}
             display={display}
-            onStart={start}
+            onStart={lowBattery ? () => {} : start}
             onCancel={cancel}
           />
 
@@ -142,13 +153,15 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
 
         <View className="items-center px-4 pt-2">
           <CusButton
-            title={metricKey === "ecg" ? t("ecg.records") : "Barcha tarix"}
+            title={metricKey === "ecg" ? t("ecg.records") : t("measure.page.allHistory")}
             variant="ghost"
             size="sm"
             onPress={() => openHistory(metricKey)}
           />
         </View>
       </CusScrollView>
+
+      {lowBattery ? <LowBatteryOverlay battery={battery} min={MIN_BATTERY} /> : null}
 
       <MetricGuideSheet metric={current} visible={guideOpen} onClose={() => setGuideOpen(false)} />
     </View>
@@ -159,21 +172,22 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
 function TodayList({ metric, today }: { metric: Metric; today: StoredReading[] }) {
   const color = METRIC_COLORS[metric.key];
   const showSummary = today.length >= 2 && metric.key !== "blood";
+  const t = useT();
 
   return (
     <View className="gap-3 px-4">
       <View className="flex-row items-center justify-between">
-        <CusText variant="heading">Bugun</CusText>
+        <CusText variant="heading">{t("measure.today")}</CusText>
         <CusText variant="caption" tone="muted">
-          {today.length > 0 ? `${today.length} ta o'lchov` : ""}
+          {today.length > 0 ? t("measure.today.count", { n: today.length }) : ""}
         </CusText>
       </View>
 
       {showSummary ? (
         <View className="flex-row gap-2">
-          <Stat label="Min" value={metric.summary.min} />
-          <Stat label="O'rtacha" value={metric.summary.avg} />
-          <Stat label="Maks" value={metric.summary.max} />
+          <Stat label={t("stat.min")} value={metric.summary.min} />
+          <Stat label={t("stat.avg")} value={metric.summary.avg} />
+          <Stat label={t("stat.max")} value={metric.summary.max} />
         </View>
       ) : null}
 
@@ -181,10 +195,10 @@ function TodayList({ metric, today }: { metric: Metric; today: StoredReading[] }
         <View className="items-center gap-1 rounded-2xl border border-border bg-surface px-4 py-6">
           <Octicons name="history" size={20} color={color} />
           <CusText tone="muted" className="text-center">
-            Bugun hali o&apos;lchanmagan
+            {t("measure.today.empty")}
           </CusText>
           <CusText variant="caption" tone="muted" className="text-center">
-            Yuqoridagi &quot;Boshlash&quot; tugmasini bosing
+            {t("measure.today.emptyHint")}
           </CusText>
         </View>
       ) : (
@@ -207,7 +221,7 @@ function TodayList({ metric, today }: { metric: Metric; today: StoredReading[] }
                 </CusText>
               </View>
               <CusText variant="caption" tone={STATUS_TONE[r.status]} className="font-semibold" numberOfLines={1}>
-                {r.statusLabel.split(" · ")[0]}
+                {localizeLabel(r.statusLabel.split(" · ")[0], t)}
               </CusText>
             </View>
           ))}

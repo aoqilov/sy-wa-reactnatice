@@ -14,6 +14,8 @@ import Animated, {
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 import { CusText } from "@/components/ui";
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import type { MetricKey } from "../api/get-metrics";
@@ -110,7 +112,8 @@ function WatchCase({ accent }: { accent: string }) {
 }
 
 /** Kichik yorliq ("Taxminiy baho"). */
-function Chip({ x, y, label, color }: { x: number; y: number; label: string; color: string }) {
+function Chip({ x, y, color }: { x: number; y: number; color: string }) {
+  const label = useT()("measure.guide.estimate");
   return (
     <>
       <Rect x={x} y={y} width={label.length * 6.2 + 18} height={22} rx={11} fill={withAlpha(color, 0.18)} />
@@ -216,6 +219,7 @@ function OxygenScene({ t, color }: SceneProps) {
 // ---- Bosim: bilakdagi yostiqcha shishadi, manometr strelkasi, yurak balandligi chizig'i ----
 
 function PressureScene({ t, color, muted }: SceneProps) {
+  const tr = useT(); // `t` — animatsiya vaqti
   const inflate = (v: number) => {
     "worklet";
     return interpolate(v, [0, 0.1, 0.55, 0.7, 0.9, 1], [0, 0, 1, 1, 0, 0]);
@@ -244,7 +248,7 @@ function PressureScene({ t, color, muted }: SceneProps) {
       <Line x1={12} y1={WY} x2={308} y2={WY} stroke={color} strokeWidth={1.5} strokeDasharray="5 5" opacity={0.55} />
       <Path d={heartPath(24, 90, 0.7)} fill={color} />
       <SvgText x={42} y={94} fontSize={10.5} fill={muted}>
-        yurak balandligi
+        {tr("measure.guide.heartLevel")}
       </SvgText>
 
       {/* Manometr */}
@@ -371,7 +375,7 @@ function SugarScene({ t, color }: SceneProps) {
       />
       <ACircle cx={262} cy={62} fill="none" stroke={color} strokeWidth={2.5} animatedProps={ring} />
       <Path d="M 262 40 C 264 48, 276 58, 276 68 A 14 14 0 0 1 248 68 C 248 58, 260 48, 262 40 Z" fill={color} />
-      <Chip x={16} y={16} label="Taxminiy baho" color={color} />
+      <Chip x={16} y={16} color={color} />
     </>
   );
 }
@@ -409,7 +413,7 @@ function BloodScene({ t, color }: SceneProps) {
       {[0, 1, 2, 3, 4].map((i) => (
         <Bar key={i} t={t} color={color} x={232 + i * 13} index={i} />
       ))}
-      <Chip x={16} y={16} label="Taxminiy baho" color={color} />
+      <Chip x={16} y={16} color={color} />
     </>
   );
 }
@@ -507,7 +511,7 @@ function BodyScene({ t, color, muted }: SceneProps) {
       <Circle cx={262} cy={30} r={11} fill="none" stroke={muted} strokeWidth={2} />
       <Rect x={246} y={46} width={32} height={50} rx={12} fill={withAlpha(color, 0.15)} stroke={muted} strokeWidth={2} />
       <ARect x={248} width={28} rx={10} fill={color} opacity={0.75} animatedProps={level} />
-      <Chip x={16} y={16} label="Taxminiy baho" color={color} />
+      <Chip x={16} y={16} color={color} />
     </>
   );
 }
@@ -526,17 +530,17 @@ const SCENES: Record<MetricKey, (props: SceneProps) => ReactElement> = {
 };
 
 // Animatsiya ostidagi qisqa izoh: qo'llanmadagi (Matn tabi) qadamlarga mos.
-const CAPTIONS: Record<MetricKey, string> = {
-  pulse: "Qo'lni stolga qo'ying, yurak balandligida tinch tuting.",
-  oxygen: "Soatni zich taqing va 30 soniya qimirlamang.",
-  pressurePump: "Tirsakni stolga tirang. Soat yurak balandligida bo'lsin.",
-  temperature: "Soat teriga zich tegib tursin. Natijani kuting.",
-  ecg: "Boshqa qo'l barmog'ini elektrodga bosmasdan tekkizing va qimirlamang.",
-  sugar: "Soatni zich taqing. Qiymat taxminiy, tashxis emas.",
-  blood: "Soatni zich taqing. Natija taxminiy, tashxis emas.",
-  hrv: "Tinch o'tiring, qo'l stolda. Bir daqiqa qimirlamang.",
-  stress: "Bir necha daqiqa dam oling, so'ng qo'lni tinch tuting.",
-  bodyComp: "Barmoqni elektrodga tekkizing. Natija taxminiy, tashxis emas.",
+const CAPTIONS: Record<MetricKey, TranslationKey> = {
+  pulse: "measure.guide.caption.pulse",
+  oxygen: "measure.guide.caption.oxygen",
+  pressurePump: "measure.guide.caption.pressurePump",
+  temperature: "measure.guide.caption.temperature",
+  ecg: "measure.guide.caption.ecg",
+  sugar: "measure.guide.caption.sugar",
+  blood: "measure.guide.caption.blood",
+  hrv: "measure.guide.caption.hrv",
+  stress: "measure.guide.caption.stress",
+  bodyComp: "measure.guide.caption.bodyComp",
 };
 
 type Props = { metricKey: MetricKey };
@@ -546,6 +550,7 @@ export function GuideAnimation({ metricKey }: Props) {
   const color = METRIC_COLORS[metricKey];
   const muted = useThemeColor("muted", "#6B7385");
   const reduceMotion = useReducedMotion();
+  const tr = useT(); // `t` bu yerda animatsiya vaqti (shared value)
   const t = useSharedValue(0);
 
   useEffect(() => {
@@ -577,7 +582,7 @@ export function GuideAnimation({ metricKey }: Props) {
       </Svg>
       <View style={{ position: "absolute", left: 16, right: 16, bottom: 16 }}>
         <CusText tone="muted" className="text-center">
-          {CAPTIONS[metricKey]}
+          {tr(CAPTIONS[metricKey])}
         </CusText>
       </View>
     </View>

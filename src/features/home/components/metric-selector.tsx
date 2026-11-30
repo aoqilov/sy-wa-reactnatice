@@ -1,6 +1,7 @@
 import { useWindowDimensions, View } from "react-native";
 
 import { CusHealthCard, CusHealthValue, CusText } from "@/components/ui";
+import { useLanguage } from "@/shared/settings/settings";
 
 import { EMPTY_VALUE, Metric, type MetricStatus } from "../api/get-metrics";
 import { METRIC_RANGES, METRIC_TAGLINES } from "../constants/metric-card";
@@ -82,6 +83,7 @@ function MetricCardItem({ metric: m, width, sparkWidth, active, onSelect, onInfo
   const number = Number(m.value.split("/")[0]); // bosimda yuqori (sistolik) qiymat
   // Holat matni: "Normal · soat: past xavf · taxminiy" kabi uzun qatordan faqat holat ("Normal").
   const statusLabel = m.statusLabel.split(" · ")[0];
+  const language = useLanguage();
 
   return (
     <CusHealthCard
@@ -115,7 +117,7 @@ function MetricCardItem({ metric: m, width, sparkWidth, active, onSelect, onInfo
         </>
       ) : (
         <CusText variant="caption" tone="muted" numberOfLines={3} style={{ paddingRight: 24 }}>
-          {METRIC_TAGLINES[m.key]}
+          {METRIC_TAGLINES[language][m.key]}
         </CusText>
       )}
     </CusHealthCard>

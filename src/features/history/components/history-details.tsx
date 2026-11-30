@@ -1,16 +1,13 @@
 import { View } from "react-native";
 
 import { CusBadge, CusCard, CusDivider, CusListItem, CusText } from "@/components/ui";
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { type Translate, useT } from "@/shared/i18n/use-t";
 
 import { HistoryReading, SOURCE_LABEL } from "../api/get-history";
 import { Summary } from "../lib/summarize";
 import { STATUS } from "./history-card";
 import { MiniBars } from "./mini-bars";
-
-const MONTHS = [
-  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
-  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
-];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const timeOf = (at: number) => {
@@ -18,14 +15,14 @@ const timeOf = (at: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-function dayLabel(at: number, now: Date) {
+function dayLabel(at: number, now: Date, t: Translate) {
   const d = new Date(at);
   const sameDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (sameDay(d, now)) return "Bugun";
-  if (sameDay(d, yesterday)) return "Kecha";
-  return `${d.getDate()}-${MONTHS[d.getMonth()]}`;
+  if (sameDay(d, now)) return t("common.today");
+  if (sameDay(d, yesterday)) return t("common.yesterday");
+  return t("common.dayMonth", { d: d.getDate(), m: t(`month.${d.getMonth()}` as TranslationKey) });
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -46,17 +43,18 @@ type Props = { summary: Summary; now: Date };
 // Bitta o'lchov turi sahifasining mazmuni: davr xulosasi (min / o'rtacha / maks, grafik) va har bir o'lchov,
 // kunlar bo'yicha guruhlangan (yangisi tepada). Har yozuvda vaqti, manbasi (Soat / Ilova) va qo'shimcha ma'lumot.
 export function HistoryDetails({ summary: s, now }: Props) {
+  const t = useT();
   if (s.count === 0) {
     return (
       <CusText tone="muted" className="p-6 text-center">
-        Bu davrda o&apos;lchov yo&apos;q
+        {t("history.empty")}
       </CusText>
     );
   }
 
   const groups: { label: string; items: HistoryReading[] }[] = [];
   s.readings.forEach((r) => {
-    const label = dayLabel(r.at, now);
+    const label = dayLabel(r.at, now, t);
     const last = groups[groups.length - 1];
     if (last && last.label === label) last.items.push(r);
     else groups.push({ label, items: [r] });
@@ -66,9 +64,9 @@ export function HistoryDetails({ summary: s, now }: Props) {
     <View className="gap-3">
       <CusCard className="gap-3">
         <View className="flex-row">
-          <Stat label="Min" value={s.min ?? "—"} />
-          <Stat label="O'rtacha" value={s.avg ?? "—"} />
-          <Stat label="Maks" value={s.max ?? "—"} />
+          <Stat label={t("stat.min")} value={s.min ?? "—"} />
+          <Stat label={t("stat.avg")} value={s.avg ?? "—"} />
+          <Stat label={t("stat.max")} value={s.max ?? "—"} />
         </View>
         {s.bars.length > 1 ? (
           <View className="items-center">
@@ -76,7 +74,7 @@ export function HistoryDetails({ summary: s, now }: Props) {
           </View>
         ) : null}
         <CusText variant="caption" tone="muted" className="text-center">
-          {s.count} ta o&apos;lchov · {s.meta.unit}
+          {t("history.count", { n: s.count })} · {s.meta.unit}
         </CusText>
       </CusCard>
 
@@ -89,8 +87,8 @@ export function HistoryDetails({ summary: s, now }: Props) {
                 {i > 0 ? <CusDivider /> : null}
                 <CusListItem
                   title={`${r.value} ${s.meta.unit}`}
-                  subtitle={[timeOf(r.at), SOURCE_LABEL[r.source], r.note].filter(Boolean).join(" · ")}
-                  right={<CusBadge label={STATUS[r.status].label} tone={STATUS[r.status].tone} />}
+                  subtitle={[timeOf(r.at), t(SOURCE_LABEL[r.source]), r.note].filter(Boolean).join(" · ")}
+                  right={<CusBadge label={t(STATUS[r.status].label)} tone={STATUS[r.status].tone} />}
                 />
               </View>
             ))}

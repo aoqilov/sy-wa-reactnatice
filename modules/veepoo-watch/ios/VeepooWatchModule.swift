@@ -57,6 +57,7 @@ public final class VeepooWatchModule: Module {
       self.run { $0.connect(id: id, confirmOnWatch: confirmOnWatch) }
     }
     Function("disconnect") { self.run { $0.disconnect() } }
+    Function("disconnectAll") { self.run { $0.disconnectAll() } }
     Function("getConnectionState") { () -> [String: Any] in
       self.onMain { $0.connectionSnapshot().compactMapValues { $0 } }
     }

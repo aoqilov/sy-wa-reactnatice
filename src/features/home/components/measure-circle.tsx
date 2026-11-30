@@ -15,6 +15,7 @@ import Svg, { Circle } from "react-native-svg";
 
 import { CusText } from "@/components/ui";
 import { useUiScale } from "@/shared/settings/settings";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { EMPTY_VALUE, Metric, MetricStatus } from "../api/get-metrics";
@@ -56,6 +57,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 // sari to'lib boradi, uchida mil (nuqta) aylanadi. Aylana yopilganda o'lchov tugaydi. Soat hali foiz bermagan
 // bo'lsa (masalan soat ekrani ochilmoqda) mil to'xtamay sekin aylanadi: ilova qotmagan, kutilmoqda.
 export function MeasureCircle({ metric, measuring, progress, display, onStart, onCancel }: Props) {
+  const t = useT();
   // Doira chegarasi tanlangan o'lchovning rangida: bo'sh turganda yumshoq tus, o'lchashda to'lib boruvchi yoy va mil to'liq rangda.
   const color = METRIC_COLORS[metric.key];
   const track = withAlpha(color, 0.3);
@@ -136,7 +138,7 @@ export function MeasureCircle({ metric, measuring, progress, display, onStart, o
             {display?.caption ?? ""}
           </CusText>
           <View className="mt-3">
-            <CircleButton title="Bekor qilish" icon="x" variant="outline" onPress={onCancel} />
+            <CircleButton title={t("common.cancel")} icon="x" variant="outline" onPress={onCancel} />
           </View>
         </>
       ) : (
@@ -156,10 +158,10 @@ export function MeasureCircle({ metric, measuring, progress, display, onStart, o
           </CusText>
           {/* Oxirgi o'lchov: qachon o'lchangani (avval doira ostidagi alohida kartada edi) */}
           <CusText variant="caption" tone="muted" className="px-8 text-center" numberOfLines={1}>
-            {measured ? `Oxirgi o'lchov: ${metric.updatedAt}` : metric.updatedAt}
+            {measured ? t("measure.lastAt", { v: metric.updatedAt }) : metric.updatedAt}
           </CusText>
           <View className="mt-3">
-            <CircleButton title="Boshlash" icon="play" onPress={onStart} />
+            <CircleButton title={t("common.start")} icon="play" onPress={onStart} />
           </View>
         </>
       )}

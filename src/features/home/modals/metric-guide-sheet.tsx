@@ -2,12 +2,15 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { CusBadge, CusBottomSheet, CusCard, CusDivider, CusMenuTabs, CusText } from "@/components/ui";
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { useT } from "@/shared/i18n/use-t";
+import { useLanguage } from "@/shared/settings/settings";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { Metric } from "../api/get-metrics";
 import { GuideAnimation } from "../components/guide-animation";
 import { withAlpha } from "../constants/metric-colors";
-import { METRIC_GUIDE } from "../constants/metric-guide";
+import { METRIC_GUIDE, type MetricGuide } from "../constants/metric-guide";
 import { type HowSection, METRIC_HOW } from "../constants/metric-how";
 
 type Props = {
@@ -18,17 +21,19 @@ type Props = {
 
 type TabKey = "video" | "text" | "standard" | "how";
 
-const TABS: { label: string; value: TabKey }[] = [
-  { label: "Video", value: "video" },
-  { label: "Matn", value: "text" },
-  { label: "Standart", value: "standard" },
-  { label: "Soat qanday o'lchaydi", value: "how" },
+const TABS: { label: TranslationKey; value: TabKey }[] = [
+  { label: "measure.guide.tab.video", value: "video" },
+  { label: "measure.guide.tab.text", value: "text" },
+  { label: "measure.guide.tab.standard", value: "standard" },
+  { label: "measure.guide.tab.how", value: "how" },
 ];
 
 // Qanday o'lchash bo'yicha ko'rsatma. Standart bo'yicha to'liq ekranda (1) ochiladi, 4 ta bo'limi bor.
 export function MetricGuideSheet({ metric, visible, onClose }: Props) {
+  const t = useT();
   const [tab, setTab] = useState<TabKey>("video");
-  const guide = METRIC_GUIDE[metric.key];
+  const language = useLanguage();
+  const guide = METRIC_GUIDE[language][metric.key];
 
   return (
     <CusBottomSheet
@@ -36,25 +41,26 @@ export function MetricGuideSheet({ metric, visible, onClose }: Props) {
       onClose={onClose}
       initialSnap="full"
       closeButton
-      title={`${metric.title}: qanday o'lchanadi?`}
+      title={t("measure.guide.title", { v: metric.title })}
     >
-      <CusMenuTabs tabs={TABS} value={tab} onChange={(v) => setTab(v as TabKey)} />
+      <CusMenuTabs tabs={TABS.map((x) => ({ label: t(x.label), value: x.value }))} value={tab} onChange={(v) => setTab(v as TabKey)} />
 
       {tab === "video" ? <VideoTab metric={metric} /> : null}
       {tab === "text" ? <TextTab steps={guide.steps} /> : null}
       {tab === "standard" ? <StandardTab standard={guide.standard} /> : null}
-      {tab === "how" ? <HowTab sections={METRIC_HOW[metric.key]} /> : null}
+      {tab === "how" ? <HowTab sections={METRIC_HOW[language][metric.key]} /> : null}
     </CusBottomSheet>
   );
 }
 
 // Video: 1:1 qisqa animatsiya (ilovaning o'zida chiziladi, components/guide-animation.tsx). Batafsil qadamlar Matn tabida.
 function VideoTab({ metric }: { metric: Metric }) {
+  const t = useT();
   return (
     <View className="gap-3">
       <GuideAnimation metricKey={metric.key} />
       <CusText variant="caption" tone="muted">
-        {metric.title} o&apos;lchashda qo&apos;l va soatning to&apos;g&apos;ri holati. Batafsil qadamlar «Matn» tabida.
+        {t("measure.guide.videoNote", { v: metric.title })}
       </CusText>
     </View>
   );
@@ -85,7 +91,7 @@ function HowTab({ sections }: { sections: HowSection[] }) {
     <View className="gap-4">
       {sections.map((s) => {
         // "Muhim" va "Muhim ogohlantirish": juda och qizil fonli blok, ko'zga tashlansin, lekin baqirmasin.
-        const important = s.heading.startsWith("Muhim");
+        const important = s.important === true;
         return (
           <View
             key={s.heading}
@@ -108,10 +114,11 @@ function HowTab({ sections }: { sections: HowSection[] }) {
 }
 
 // Standart: natija qaysi mezon bo'yicha baholanishi. Hozircha namuna (mock).
-function StandardTab({ standard }: { standard: (typeof METRIC_GUIDE)[Metric["key"]]["standard"] }) {
+function StandardTab({ standard }: { standard: MetricGuide["standard"] }) {
+  const t = useT();
   return (
     <View className="gap-3">
-      <CusText tone="muted">Natija quyidagi mezon bo&apos;yicha baholanadi:</CusText>
+      <CusText tone="muted">{t("measure.guide.standardIntro")}</CusText>
       <CusText variant="heading">{standard.name}</CusText>
 
       <CusCard className="p-0">
@@ -127,7 +134,7 @@ function StandardTab({ standard }: { standard: (typeof METRIC_GUIDE)[Metric["key
       </CusCard>
 
       <CusText variant="caption" tone="muted">
-        Hozircha namuna (mock) ma&apos;lumot. Tibbiy tashxis emas.
+        {t("measure.guide.mockNote")}
       </CusText>
     </View>
   );

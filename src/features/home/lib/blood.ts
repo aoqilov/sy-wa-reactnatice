@@ -1,3 +1,5 @@
+import type { TranslationKey } from "@/shared/i18n/translations";
+import type { Translate } from "@/shared/i18n/use-t";
 import type { BloodParts } from "@/shared/watch/measure";
 
 import type { MetricStatus } from "../api/get-metrics";
@@ -19,53 +21,48 @@ export type BloodRow = {
   statusLabel: string;
 };
 
-type Grade = { status: MetricStatus; label: string };
-const OK: Grade = { status: "normal", label: "Normal" };
+type Grade = { status: MetricStatus; label: TranslationKey };
+const OK: Grade = { status: "normal", label: "grade.normal" };
 
-type Def = { key: BloodPartKey; label: string; unit: string; decimals: number; normal: string; grade: (v: number) => Grade };
+type Def = { key: BloodPartKey; unit: string; decimals: number; normal: string; grade: (v: number) => Grade };
 
 /** Tartib — soatning rasmiy ilovasidagi kabi. */
 const DEFS: Def[] = [
   {
     key: "uricAcid",
-    label: "Siydik kislotasi",
     unit: "µmol/l",
     decimals: 1,
     normal: "150–420",
     grade: (v) =>
-      v < 150 ? { status: "warning", label: "Past" } : v <= 420 ? OK : v <= 480 ? { status: "warning", label: "Biroz yuqori" } : { status: "danger", label: "Yuqori" },
+      v < 150 ? { status: "warning", label: "grade.low" } : v <= 420 ? OK : v <= 480 ? { status: "warning", label: "grade.slightlyHigh" } : { status: "danger", label: "grade.high" },
   },
   {
     key: "tcho",
-    label: "Umumiy xolesterin",
     unit: "mmol/l",
     decimals: 2,
     normal: "< 5.2",
-    grade: (v) => (v < 5.2 ? OK : v < 6.2 ? { status: "warning", label: "Chegarada" } : { status: "danger", label: "Yuqori" }),
+    grade: (v) => (v < 5.2 ? OK : v < 6.2 ? { status: "warning", label: "grade.borderline" } : { status: "danger", label: "grade.high" }),
   },
   {
     key: "tag",
-    label: "Triglitseridlar",
     unit: "mmol/l",
     decimals: 2,
     normal: "< 1.7",
-    grade: (v) => (v < 1.7 ? OK : v < 2.3 ? { status: "warning", label: "Chegarada" } : { status: "danger", label: "Yuqori" }),
+    grade: (v) => (v < 1.7 ? OK : v < 2.3 ? { status: "warning", label: "grade.borderline" } : { status: "danger", label: "grade.high" }),
   },
   {
     key: "hdl",
-    label: "HDL (yaxshi xolesterin)",
     unit: "mmol/l",
     decimals: 2,
     normal: "> 1.0",
-    grade: (v) => (v >= 1.0 ? OK : { status: "warning", label: "Past" }),
+    grade: (v) => (v >= 1.0 ? OK : { status: "warning", label: "grade.low" }),
   },
   {
     key: "ldl",
-    label: "LDL (yomon xolesterin)",
     unit: "mmol/l",
     decimals: 2,
     normal: "< 3.4",
-    grade: (v) => (v < 3.4 ? OK : v < 4.1 ? { status: "warning", label: "Chegarada" } : { status: "danger", label: "Yuqori" }),
+    grade: (v) => (v < 3.4 ? OK : v < 4.1 ? { status: "warning", label: "grade.borderline" } : { status: "danger", label: "grade.high" }),
   },
 ];
 
@@ -77,25 +74,26 @@ export function formatBlood(key: BloodPartKey, v: number): string {
   return v.toFixed(d ? d.decimals : 2);
 }
 
-export function bloodRows(parts: BloodParts): BloodRow[] {
+/** `t`: ko'rsatish tili (saqlash uchun labels.ts dagi STORED). */
+export function bloodRows(parts: BloodParts, t: Translate): BloodRow[] {
   return DEFS.map((d) => {
     const v = parts[d.key];
     const g = d.grade(v);
     return {
       key: d.key,
-      label: d.label,
+      label: t(`blood.part.${d.key}`),
       value: v.toFixed(d.decimals),
       unit: d.unit,
       normal: d.normal,
       status: g.status,
-      statusLabel: g.label,
+      statusLabel: t(g.label),
     };
   });
 }
 
 /** Umumiy holat: eng yomoni; qiymat o'rnida "me'yordagi ko'rsatkichlar soni / 5". */
-export function bloodSummary(parts: BloodParts): { value: string; status: MetricStatus; label: string } {
-  const rows = bloodRows(parts);
+export function bloodSummary(parts: BloodParts, t: Translate): { value: string; status: MetricStatus; label: string } {
+  const rows = bloodRows(parts, t);
   const normal = rows.filter((r) => r.status === "normal").length;
   const status: MetricStatus = rows.some((r) => r.status === "danger")
     ? "danger"
@@ -103,6 +101,6 @@ export function bloodSummary(parts: BloodParts): { value: string; status: Metric
       ? "warning"
       : "normal";
   const off = rows.length - normal;
-  const label = off === 0 ? "Hammasi me'yorda" : `${off} tasi me'yordan tashqari`;
+  const label = off === 0 ? t("blood.allOk") : t("blood.off", { n: off });
   return { value: `${normal}/${rows.length}`, status, label };
 }

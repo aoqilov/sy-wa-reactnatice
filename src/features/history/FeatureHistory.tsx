@@ -8,6 +8,8 @@ import type { MetricKey } from "@/features/home/api/get-metrics";
 import { activityAvailable, StepsHistoryCard } from "@/features/activity";
 import { BodyHistoryCard, refreshBodyFromWatch } from "@/features/body";
 import { SleepHistoryCard, useSleep } from "@/features/sleep";
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 import type { SyncFailure } from "@/shared/watch/watch-history";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
@@ -84,12 +86,12 @@ export function FeatureHistory({ focusKey }: { focusKey?: MetricKey }) {
   );
 }
 
-const SYNC_ERROR: Record<SyncFailure, string> = {
-  notReady: "Soat ulanmagan: telefondagi ma'lumot ko'rsatilmoqda",
-  busy: "O'lchov ketyapti: tugagach yangilang",
-  outdated: "Soatdan o'qish uchun ilovani yangilang",
-  noReply: "Soat javob bermadi. Qayta urinib ko'ring",
-  failed: "Soatdan o'qib bo'lmadi. Qayta urinib ko'ring",
+const SYNC_ERROR: Record<SyncFailure, TranslationKey> = {
+  notReady: "history.sync.notReady",
+  busy: "history.sync.busy",
+  outdated: "history.sync.outdated",
+  noReply: "history.sync.noReply",
+  failed: "history.sync.failed",
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -114,15 +116,16 @@ function SyncBar({
 }) {
   const primary = useThemeColor("primary", "#1E6FEB");
   const muted = useThemeColor("muted", "#6B7385");
+  const t = useT();
   const text = sync.syncing
-    ? "Soatdan ma'lumot olinmoqda…"
+    ? t("history.sync.reading")
     : sync.error
-      ? SYNC_ERROR[sync.error]
+      ? t(SYNC_ERROR[sync.error])
       : sync.lastSyncAt
-        ? `Soat bilan sinxron: ${syncedText(sync.lastSyncAt)}`
+        ? t("history.sync.at", { v: syncedText(sync.lastSyncAt) })
         : connected
-          ? "Soat bilan hali sinxron qilinmagan"
-          : SYNC_ERROR.notReady;
+          ? t("history.sync.never")
+          : t(SYNC_ERROR.notReady);
   const canRefresh = connected && !sync.syncing;
 
   return (
@@ -143,7 +146,7 @@ function SyncBar({
       {canRefresh ? (
         <Pressable accessibilityRole="button" onPress={onRefresh} hitSlop={8}>
           <CusText variant="caption" tone="primary" className="font-semibold">
-            Yangilash
+            {t("history.refresh")}
           </CusText>
         </Pressable>
       ) : null}

@@ -4,10 +4,11 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { CusBottomSheet, CusButton, CusCard, CusChip, CusText } from "@/components/ui";
 import type { Metric, MetricKey } from "@/features/home/api/get-metrics";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { Plan, PlanCapability } from "../api/plans";
-import { DAY_END, hhmm, intervalText, perDay, windowText } from "../lib/schedule";
+import { DAY_END, hhmm, intervalShort, intervalText, perDay, windowText } from "../lib/schedule";
 
 const PREFERRED = [5, 10, 15, 30, 60, 120, 180, 240]; // tayyor intervallar (daqiqa), soat qadamiga moslab olinadi
 const MAX_INTERVAL = 1440;
@@ -44,6 +45,7 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
   const { width } = useWindowDimensions();
   const primary = useThemeColor("primary", "#1E6FEB");
   const muted = useThemeColor("muted", "#6B7385");
+  const t = useT();
 
   const editing = editingKey ? plans.find((p) => p.key === editingKey) : undefined;
   const [selectedKey, setSelectedKey] = useState<MetricKey | null>(editingKey);
@@ -69,12 +71,12 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
   const moveEnd = (dir: 1 | -1) => setEnd(Math.min(maxEnd, Math.max(startValue + WINDOW_STEP, endValue + dir * WINDOW_STEP)));
 
   return (
-    <CusBottomSheet visible={visible} onClose={onClose} initialSnap="full" title={editing ? "Rejani tahrirlash" : "Yangi reja"}>
+    <CusBottomSheet visible={visible} onClose={onClose} initialSnap="full" title={editing ? t("plan.sheet.edit") : t("plan.sheet.new")}>
       {/* 1. Nimani o'lchaymiz */}
       <View className="gap-2">
-        <CusText variant="heading">1. Nimani o&apos;lchaymiz?</CusText>
+        <CusText variant="heading">{t("plan.sheet.what")}</CusText>
         {selectable.length === 0 ? (
-          <CusText tone="muted">Soat avto-o&apos;lchash imkoniyatlarini hali bermadi.</CusText>
+          <CusText tone="muted">{t("plan.sheet.noCaps")}</CusText>
         ) : (
           <View className="flex-row flex-wrap" style={{ gap: GAP }}>
             {selectable.map((m) => {
@@ -99,7 +101,7 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
                   {active ? <Octicons name="check" size={14} color={primary} /> : null}
                   {taken && !editingKey ? (
                     <CusText variant="caption" tone="muted">
-                      bor
+                      {t("plan.sheet.taken")}
                     </CusText>
                   ) : null}
                 </Pressable>
@@ -108,32 +110,31 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
           </View>
         )}
         <CusText variant="caption" tone="muted">
-          Faqat soat o&apos;zi avtomatik o&apos;lchay oladigan ko&apos;rsatkichlar. EKG uchun barmoqni elektrodga qo&apos;yish kerak,
-          shuning uchun u rejaga qo&apos;shilmaydi.
+          {t("plan.sheet.whatNote")}
         </CusText>
       </View>
 
       {/* 2. Interval */}
       <View className="gap-3">
-        <CusText variant="heading">2. Necha daqiqada bir marta?</CusText>
+        <CusText variant="heading">{t("plan.sheet.how")}</CusText>
         {cap && !cap.intervalModifiable ? (
-          <CusText tone="muted">Soat bu o&apos;lchov uchun oraliqni o&apos;zgartirishga ruxsat bermaydi: har {intervalText(intervalValue)}.</CusText>
+          <CusText tone="muted">{t("plan.sheet.fixedInterval", { v: intervalText(intervalValue, t) })}</CusText>
         ) : (
           <>
             <View className="flex-row flex-wrap gap-2">
               {presetsFor(step).map((p) => (
-                <CusChip key={p} label={p >= 60 && p % 60 === 0 ? `${p / 60} soat` : `${p} daq`} selected={intervalValue === p} onPress={() => setIntervalMin(p)} />
+                <CusChip key={p} label={intervalShort(p, t)} selected={intervalValue === p} onPress={() => setIntervalMin(p)} />
               ))}
             </View>
             <Stepper
               value={String(intervalValue)}
-              unit="daqiqa"
+              unit={t("plan.sheet.unitMin")}
               onMinus={() => stepInterval(-1)}
               onPlus={() => stepInterval(1)}
               primary={primary}
             />
             <CusText variant="caption" tone="muted" className="text-center">
-              Soat qadami: {step} daqiqa
+              {t("plan.sheet.step", { n: step })}
             </CusText>
           </>
         )}
@@ -141,14 +142,14 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
 
       {/* 3. Vaqt oynasi */}
       <View className="gap-3">
-        <CusText variant="heading">3. Qaysi vaqtda?</CusText>
+        <CusText variant="heading">{t("plan.sheet.when")}</CusText>
         {cap && !cap.slotModifiable ? (
-          <CusText tone="muted">Soat vaqt oynasini o&apos;zgartirishga ruxsat bermaydi: {windowText(startValue, endValue)}.</CusText>
+          <CusText tone="muted">{t("plan.sheet.fixedWindow", { v: windowText(startValue, endValue, t) })}</CusText>
         ) : (
           <>
             <View className="flex-row flex-wrap gap-2">
               <CusChip
-                label="Kun bo'yi"
+                label={t("plan.sheet.allDay")}
                 selected={startValue === minStart && endValue === maxEnd}
                 onPress={() => {
                   setStart(minStart);
@@ -167,13 +168,13 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
             <View className="flex-row justify-around">
               <View className="items-center gap-1">
                 <CusText variant="caption" tone="muted">
-                  Boshlanishi
+                  {t("plan.sheet.start")}
                 </CusText>
                 <Stepper value={hhmm(startValue)} onMinus={() => moveStart(-1)} onPlus={() => moveStart(1)} primary={primary} small />
               </View>
               <View className="items-center gap-1">
                 <CusText variant="caption" tone="muted">
-                  Tugashi
+                  {t("plan.sheet.end")}
                 </CusText>
                 <Stepper value={hhmm(endValue)} onMinus={() => moveEnd(-1)} onPlus={() => moveEnd(1)} primary={primary} small />
               </View>
@@ -187,13 +188,18 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
         <Octicons name="info" size={16} color={primary} />
         <CusText className="flex-1">
           {selected
-            ? `${selected.title} har ${intervalText(intervalValue)}, ${windowText(startValue, endValue)} o'lchanadi: kuniga ~${perDay(intervalValue, startValue, endValue)} ta.`
-            : "Avval o'lchovni tanlang."}
+            ? t("plan.sheet.summary", {
+                title: selected.title,
+                every: intervalText(intervalValue, t),
+                window: windowText(startValue, endValue, t),
+                n: perDay(intervalValue, startValue, endValue),
+              })
+            : t("plan.sheet.pickFirst")}
         </CusText>
       </CusCard>
 
       <CusButton
-        title="Saqlash"
+        title={t("common.save")}
         disabled={!selected || !cap}
         onPress={() => {
           if (!selectedKey) return;
@@ -209,7 +215,7 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
       />
       {editing ? (
         <CusButton
-          title="Rejani o'chirish"
+          title={t("plan.sheet.delete")}
           variant="outline"
           onPress={() => {
             onDelete(editing.key);
@@ -232,11 +238,12 @@ type StepperProps = {
 
 /** − qiymat + */
 function Stepper({ value, unit, onMinus, onPlus, primary, small = false }: StepperProps) {
+  const t = useT();
   const size = small ? "h-10 w-10" : "h-12 w-12";
   return (
     <View className={`flex-row items-center justify-center ${small ? "gap-3" : "gap-6"}`}>
       <Pressable
-        accessibilityLabel="Kamaytirish"
+        accessibilityLabel={t("common.decrease")}
         onPress={onMinus}
         className={`${size} items-center justify-center rounded-full border border-border bg-surface active:bg-primary-soft`}
       >
@@ -251,7 +258,7 @@ function Stepper({ value, unit, onMinus, onPlus, primary, small = false }: Stepp
         ) : null}
       </View>
       <Pressable
-        accessibilityLabel="Ko'paytirish"
+        accessibilityLabel={t("common.increase")}
         onPress={onPlus}
         className={`${size} items-center justify-center rounded-full border border-border bg-surface active:bg-primary-soft`}
       >

@@ -350,6 +350,16 @@ final class WatchController {
     emitConn("disconnected")
   }
 
+  /// "Hamma soatlarni uzish". iOS'da ilova faqat o'z ulanishini uza oladi (boshqa ilovalarning BLE aloqasi va
+  /// tizimdagi juftlashuv Settings → Bluetooth orqali). Android bilan bir xil hodisa: "disconnectAll" {found, left}.
+  /// [?] Sinalmagan.
+  func disconnectAll() {
+    stopScanInternal(emitStopped: true)
+    dropConnection()
+    emitConn("disconnected")
+    emitData("disconnectAll", ["found": 0, "left": [String]()])
+  }
+
   func readBattery() {
     guard requireReady("readBattery") else { return }
     pm?.veepooSDKReadDeviceBatteryAndChargeInfo { [weak self] isPercent, chargeState, isLow, battery in

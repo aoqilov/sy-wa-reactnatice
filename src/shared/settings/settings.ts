@@ -90,6 +90,8 @@ function useSetting<T>(select: (s: State) => T): T {
 }
 
 export const useLanguage = () => useSetting((s) => s.language);
+/** Hook'dan tashqarida (ma'lumot qatlamida) joriy til. */
+export const getLanguage = () => state.language;
 export const useUiSize = () => useSetting((s) => s.uiSize);
 export const useThemeMode = () => useSetting((s) => s.theme);
 export const useSettingsLoaded = () => useSetting((s) => s.loaded);

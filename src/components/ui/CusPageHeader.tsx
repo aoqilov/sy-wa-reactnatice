@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { CusText } from "./CusText";
@@ -20,6 +21,7 @@ type Props = {
 // Ichki sahifa sarlavhasi: chapda "orqaga", yonida nomi. Stack'ning o'z sarlavhasi o'chirilgan (headerShown: false),
 // shuning uchun ilova uslubidagi sarlavha shu. Android'ning tizim "orqaga" tugmasi va iOS'da chetdan surish ham ishlaydi.
 export function CusPageHeader({ title, subtitle, fallbackHref, right }: Props) {
+  const t = useT();
   const router = useRouter();
   const primary = useThemeColor("primary", "#1E6FEB");
 
@@ -34,14 +36,14 @@ export function CusPageHeader({ title, subtitle, fallbackHref, right }: Props) {
       <View className="flex-row items-center justify-between px-2 py-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Orqaga"
+          accessibilityLabel={t("common.back")}
           onPress={back}
           hitSlop={8}
           className="h-11 flex-row items-center gap-1 rounded-full pl-1 pr-3 active:bg-surface-alt"
         >
           <Octicons name="chevron-left" size={24} color={primary} />
           <CusText tone="primary" className="text-lg font-semibold">
-            Orqaga
+            {t("common.back")}
           </CusText>
         </Pressable>
         {right}
@@ -53,7 +55,7 @@ export function CusPageHeader({ title, subtitle, fallbackHref, right }: Props) {
     <View className="flex-row items-center gap-2 border-b border-border bg-surface px-2 py-2">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Orqaga"
+        accessibilityLabel={t("common.back")}
         onPress={back}
         hitSlop={8}
         className="h-10 w-10 items-center justify-center rounded-full active:bg-surface-alt"

@@ -14,6 +14,8 @@ import { CusButton } from "./CusButton";
 import { CusScrollView } from "./CusScrollView";
 import { CusText } from "./CusText";
 
+import { useT } from "@/shared/i18n/use-t";
+
 type Snap = "half" | "full";
 
 type Props = {
@@ -35,6 +37,7 @@ const OFFSCREEN = 1200; // sheet ekrandan tashqarida turgan holati
 // - Tayoqchani tepaga tortsangiz 1 ga kengayadi. Pastga tortsangiz (0.5 da ham, 1 da ham) yopiladi.
 // Ochilish/yopilish animatsiyasini Modal emas, o'zimiz boshqaramiz.
 export function CusBottomSheet({ visible, onClose, title, initialSnap = "half", closeButton = false, children }: Props) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
 
@@ -118,7 +121,7 @@ export function CusBottomSheet({ visible, onClose, title, initialSnap = "half", 
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <View style={styles.overlay}>
           <Animated.View style={[styles.backdrop, { opacity: progress }]}>
-            <Pressable accessibilityLabel="Yopish" style={StyleSheet.absoluteFill} onPress={onClose} />
+            <Pressable accessibilityLabel={t("common.close")} style={StyleSheet.absoluteFill} onPress={onClose} />
           </Animated.View>
 
           {/* Tashqi qatlam: faqat siljish (native animatsiya). Balandlik ichki qatlamda (JS animatsiya). */}
@@ -144,7 +147,7 @@ export function CusBottomSheet({ visible, onClose, title, initialSnap = "half", 
               {/* Qotib turuvchi pastki panel: mazmun scroll bo'lsa ham tugma doim ko'rinadi */}
               {closeButton ? (
                 <View className="border-t border-border bg-surface px-4 pt-3">
-                  <CusButton title="Yopish" onPress={onClose} />
+                  <CusButton title={t("common.close")} onPress={onClose} />
                 </View>
               ) : null}
 

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useT } from "@/shared/i18n/use-t";
+
 export type CusSelectOption = { label: string; value: string };
 
 type Props = {
@@ -20,12 +22,13 @@ export function CusSelect({
   value,
   onChange,
   label,
-  placeholder = "Tanlang",
+  placeholder,
   error,
   disabled = false,
   className = "",
 }: Props) {
   const insets = useSafeAreaInsets();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
 
@@ -46,7 +49,7 @@ export function CusSelect({
         } ${disabled ? "opacity-50" : ""}`}
       >
         <Text className={`text-base ${selected ? "text-foreground" : "text-subtle"}`}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.label : (placeholder ?? t("common.select"))}
         </Text>
         <Text className="text-muted">▾</Text>
       </Pressable>
@@ -64,7 +67,7 @@ export function CusSelect({
         <View style={styles.overlay}>
           {/* Fon: butun ekranni egallaydi, bosilganda yopadi. Sheet bilan bir-birining ichida emas. */}
           <Pressable
-            accessibilityLabel="Yopish"
+            accessibilityLabel={t("common.close")}
             style={styles.backdrop}
             onPress={() => setOpen(false)}
           />

@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 import { CusPageHeader, CusScrollView, CusText } from "@/components/ui";
 import { EcgRecordsPage } from "@/features/ecg";
 import type { MetricKey } from "@/features/home/api/get-metrics";
+import { useT } from "@/shared/i18n/use-t";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
 import { HistoryDetails } from "../components/history-details";
@@ -32,10 +33,11 @@ function MetricHistory({ metric, period: initial }: Props) {
   const { summaries, loading, now } = useHistory(period, { sync: false });
   const tabBarSpace = useTabBarSpace();
   const summary = summaries.find((s) => s.meta.key === (metric as MetricKey));
+  const t = useT();
 
   return (
     <View className="flex-1 bg-background">
-      <CusPageHeader title={summary?.meta.title ?? "Tarix"} subtitle={summary?.meta.unit} fallbackHref="/history" />
+      <CusPageHeader title={summary?.meta.title ?? t("history.title")} subtitle={summary?.meta.unit} fallbackHref="/history" />
       <PeriodTabs value={period} onChange={setPeriod} />
 
       {loading ? (
@@ -44,7 +46,7 @@ function MetricHistory({ metric, period: initial }: Props) {
         </View>
       ) : !summary ? (
         <CusText tone="muted" className="p-6 text-center">
-          Bunday o&apos;lchov yo&apos;q
+          {t("measure.page.unknown")}
         </CusText>
       ) : (
         <CusScrollView

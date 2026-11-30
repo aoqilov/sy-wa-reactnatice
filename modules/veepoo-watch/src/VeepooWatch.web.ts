@@ -17,6 +17,7 @@ class VeepooWatchWeb extends NativeModule<VeepooWatchEvents> {
   stopScan(): void {}
   connect(_id: string, _confirmOnWatch: boolean): void {}
   disconnect(): void {}
+  disconnectAll(): void {}
 
   readBattery(): void {}
   startHeart(): void {}

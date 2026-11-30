@@ -209,6 +209,52 @@ export function disconnectWatch() {
   }
 }
 
+export type DisconnectAllResult =
+  | { ok: true; found: number; left: string[] }
+  | { ok: false; reason: "unavailable" | "outdated" };
+
+/**
+ * "Soatni ulang" sahifasidagi "Hamma soatlarni uzish": o'z ulanishimiz va (Android) telefonga BLE orqali ulangan
+ * boshqa qurilmalar. Native ~4 s dan keyin "disconnectAll" {found, left} beradi; `left` — oddiy ilova uza olmaydigan
+ * aloqalar (boshqa ilova ushlab turgan yoki iOS), ularni foydalanuvchi Bluetooth sozlamalaridan uzadi.
+ * Eski APK'da native funksiya yo'q: oddiy `disconnect` qilinadi va "outdated" qaytadi.
+ */
+export function disconnectAllWatches(): Promise<DisconnectAllResult> {
+  const watch = watchModule;
+  if (!watch) return Promise.resolve({ ok: false, reason: "unavailable" });
+  if (typeof watch.disconnectAll !== "function") {
+    disconnectWatch();
+    return Promise.resolve({ ok: false, reason: "outdated" });
+  }
+  return new Promise((resolve) => {
+    const sub = watch.addListener("event", (e: WatchEvent) => {
+      if (e.type !== "disconnectAll") return;
+      finish({
+        ok: true,
+        found: typeof e.found === "number" ? e.found : 0,
+        left: Array.isArray(e.left) ? e.left.filter((n): n is string => typeof n === "string") : [],
+      });
+    });
+    // Native javob bermasa ham tugma qotib qolmasin.
+    const timer = setTimeout(() => finish({ ok: true, found: 0, left: [] }), 10_000);
+    function finish(result: DisconnectAllResult) {
+      clearTimeout(timer);
+      sub.remove();
+      logWatch(
+        result.ok
+          ? `[ulanish] hamma soatlar uzildi: topildi ${result.found}, qoldi ${result.left.length ? result.left.join(", ") : "0"}`
+          : `[ulanish] hamma soatlarni uzish: ${result.reason}`,
+      );
+      resolve(result);
+    }
+    try {
+      watch.disconnectAll();
+    } catch {
+      finish({ ok: true, found: 0, left: [] });
+    }
+  });
+}
+
 /** "Soat ma'lumotlari" sahifasidagi "Yangilash": batareya va avto-o'lchash sozlamasini soatdan qayta o'qiydi. */
 export function refreshWatchInfo() {
   if (state.status !== "ready") return;

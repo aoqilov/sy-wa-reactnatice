@@ -2,6 +2,8 @@ import Octicons from "@expo/vector-icons/Octicons";
 import { View } from "react-native";
 
 import { CusBottomSheet, CusCard, CusImage, CusText } from "@/components/ui";
+import { useT } from "@/shared/i18n/use-t";
+import { useLanguage } from "@/shared/settings/settings";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { Metric } from "../api/get-metrics";
@@ -26,8 +28,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 // O'lchov haqida ma'lumot: bu nima, qanday o'lchanadi, normal ko'rsatkich va maslahatlar.
 export function MetricInfoSheet({ metric, visible, onClose }: Props) {
+  const t = useT();
   const primary = useThemeColor("primary", "#1E6FEB");
-  const info = METRIC_INFO[metric.key];
+  const language = useLanguage();
+  const info = METRIC_INFO[language][metric.key];
   const image = METRIC_IMAGES[metric.key];
 
   return (
@@ -54,22 +58,22 @@ export function MetricInfoSheet({ metric, visible, onClose }: Props) {
         )}
       </View>
 
-      <Section title="Bu nima?">
+      <Section title={t("measure.info.what")}>
         <CusText tone="muted">{info.about}</CusText>
       </Section>
 
-      <Section title="Qanday o'lchanadi?">
+      <Section title={t("measure.page.how")}>
         <CusText tone="muted">{info.how}</CusText>
       </Section>
 
       <CusCard className="gap-1">
         <CusText variant="caption" tone="muted">
-          Normal ko&apos;rsatkich
+          {t("measure.details.normal")}
         </CusText>
         <CusText variant="heading">{metric.normalRange}</CusText>
       </CusCard>
 
-      <Section title="Maslahatlar">
+      <Section title={t("measure.info.tips")}>
         <View className="gap-2">
           {info.tips.map((tip) => (
             <View key={tip} className="flex-row gap-2">
@@ -83,7 +87,7 @@ export function MetricInfoSheet({ metric, visible, onClose }: Props) {
       </Section>
 
       <CusText variant="caption" tone="muted">
-        Bu ma&apos;lumot umumiy tanishuv uchun va tibbiy tashxis emas. Shubha bo&apos;lsa, shifokorga murojaat qiling.
+        {t("measure.info.disclaimer")}
       </CusText>
     </CusBottomSheet>
   );

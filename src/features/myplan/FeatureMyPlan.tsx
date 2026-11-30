@@ -4,6 +4,8 @@ import { ActivityIndicator, View } from "react-native";
 import { CusButton, CusCard, CusEmptyState, CusMenuTabs, CusScrollView, CusText } from "@/components/ui";
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import { useMetrics } from "@/features/home/hooks/use-metrics";
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { useT } from "@/shared/i18n/use-t";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
 import type { SendFailure } from "./api/plans";
@@ -22,11 +24,11 @@ import { ReminderSheet } from "./modals/reminder-sheet";
 import { RoutineSheet } from "./modals/routine-sheet";
 import { WatchReminderSheet } from "./modals/watch-reminder-sheet";
 
-const SEND_ERROR: Record<SendFailure, string> = {
-  notReady: "Soat ulanmagan. Ulanib, qayta yuboring.",
-  busy: "Hozir o'lchov ketyapti. Tugagach qayta yuboring.",
-  notRead: "Soat jadvali hali o'qilmagan. Qayta o'qib, keyin yuboring.",
-  rejected: "Soat ba'zi rejalarni saqlamadi",
+const SEND_ERROR: Record<SendFailure, TranslationKey> = {
+  notReady: "plan.err.notReady",
+  busy: "plan.err.busy",
+  notRead: "plan.err.notRead",
+  rejected: "plan.err.rejected",
 };
 
 type TabKey = "notify" | "routines" | "watch";
@@ -34,16 +36,17 @@ type TabKey = "notify" | "routines" | "watch";
 // Eslatmalar — oddiy bildirishnomalar: soat belgilangan vaqtda matn ko'rsatib tebranadi.
 // Rutinalar — muntazam o'lchash: "o'lchov + necha daqiqada bir marta". Soat intervalni o'zi saqlay olsa (SDK
 // `isSupportAutoMeasure`), jadval soatning o'ziga yoziladi; aks holda (S105/E500) jadvalni ilova yuritadi.
-const TABS: { label: string; value: TabKey }[] = [
-  { label: "Eslatmalar", value: "notify" },
-  { label: "Rutinalar", value: "routines" },
-  { label: "Soatda", value: "watch" },
+const TABS: { label: TranslationKey; value: TabKey }[] = [
+  { label: "plan.tab.notify", value: "notify" },
+  { label: "plan.tab.routines", value: "routines" },
+  { label: "plan.tab.watch", value: "watch" },
 ];
 
 // "Rejam": uch tab. "Eslatmalar" — soatdagi matnli eslatmalar, "Rutinalar" — muntazam o'lchash jadvali, "Soatda" —
 // soatning o'z eslatmalari (harakatsizlik, suv, dori..., puls ogohlantirishi), ilovadan boshqariladi.
 export function FeatureMyPlan() {
   const { metrics, loading } = useMetrics();
+  const t = useT();
   const [tab, setTab] = useState<TabKey>("notify");
   // Soatning o'z jadvali (faqat intervalni qo'llaydigan soatda; Rutinalar tabi ochiqligida soatdan o'qiladi).
   const p = usePlans(tab === "routines");
@@ -66,8 +69,8 @@ export function FeatureMyPlan() {
     target: null,
     nonce: 0,
   });
-  const saveWatchReminder = (t: EditTarget) =>
-    t.kind === "health" ? watchRem.setHealth(t.value) : t.kind === "longSeat" ? watchRem.setLongSeat(t.value) : watchRem.setHeart(t.value);
+  const saveWatchReminder = (x: EditTarget) =>
+    x.kind === "health" ? watchRem.setHealth(x.value) : x.kind === "longSeat" ? watchRem.setLongSeat(x.value) : watchRem.setHeart(x.value);
   const tabBarSpace = useTabBarSpace();
 
   // Sheet: ochiq-yopiqligi, qaysi reja tahrirlanayotgani va `nonce`.
@@ -97,9 +100,9 @@ export function FeatureMyPlan() {
   return (
     <View className="flex-1 bg-background">
       <View className="px-4 pb-3 pt-4">
-        <CusText variant="title">Rejam</CusText>
+        <CusText variant="title">{t("tabs.myplan")}</CusText>
       </View>
-      <CusMenuTabs tabs={TABS} value={tab} onChange={(v) => setTab(v as TabKey)} />
+      <CusMenuTabs tabs={TABS.map((x) => ({ label: t(x.label), value: x.value }))} value={tab} onChange={(v) => setTab(v as TabKey)} />
 
       <CusScrollView
         className="flex-1"
@@ -117,7 +120,7 @@ export function FeatureMyPlan() {
             connected={watchRem.connected}
             onRetry={() => void watchRem.read()}
             onEdit={(target) => setWatchSheet((s) => ({ open: true, target, nonce: s.nonce + 1 }))}
-            onToggle={(t) => void saveWatchReminder({ ...t, value: { ...t.value, on: !t.value.on } } as EditTarget)}
+            onToggle={(x) => void saveWatchReminder({ ...x, value: { ...x.value, on: !x.value.on } } as EditTarget)}
           />
         ) : tab === "notify" ? (
           <RemindersSection
@@ -144,7 +147,7 @@ export function FeatureMyPlan() {
         ) : (
           <>
             <CusText tone="muted">
-              Soat shu jadval bo&apos;yicha o&apos;zi o&apos;lchaydi: telefon yoki ilova yopiq bo&apos;lsa ham.
+              {t("plan.watchIntro")}
             </CusText>
 
             <SyncStatus
@@ -160,32 +163,32 @@ export function FeatureMyPlan() {
               p.reading ? (
                 <CusCard className="items-center gap-2 py-6">
                   <ActivityIndicator />
-                  <CusText tone="muted">Soatdagi jadval o&apos;qilmoqda…</CusText>
+                  <CusText tone="muted">{t("plan.readingSchedule")}</CusText>
                 </CusCard>
               ) : (
                 <CusCard className="gap-2">
-                  <CusText className="font-semibold">Soat jadvali o&apos;qilmadi</CusText>
+                  <CusText className="font-semibold">{t("plan.notReadTitle")}</CusText>
                   <CusText variant="caption" tone="muted">
                     {p.connected
-                      ? "Soat avto-o'lchash sozlamasini yubormadi. Qayta urinib ko'ring. Takrorlansa, bu soat jadvalni qo'llab-quvvatlamasligi mumkin."
-                      : "Soat ulanmagan. Ulangach jadval o'qiladi."}
+                      ? t("plan.notReadConnected")
+                      : t("plan.notReadOffline")}
                   </CusText>
-                  {p.connected ? <CusButton title="Qayta o'qish" variant="outline" size="sm" onPress={p.read} /> : null}
+                  {p.connected ? <CusButton title={t("common.reread")} variant="outline" size="sm" onPress={p.read} /> : null}
                 </CusCard>
               )
             ) : p.caps.length === 0 ? (
               <CusCard>
                 <CusEmptyState
-                  title="Avto-o'lchash yo'q"
-                  description="Bu soat ko'rsatkichlarni jadval bo'yicha o'zi o'lchashni qo'llab-quvvatlamaydi."
+                  title={t("plan.noAuto.title")}
+                  description={t("plan.noAuto.desc")}
                 />
               </CusCard>
             ) : p.plans.length === 0 ? (
               <CusCard>
                 <CusEmptyState
-                  title="Hali reja yo'q"
-                  description="Soat avtomatik o'lchashi uchun reja qo'shing"
-                  actionLabel="Birinchi rejani qo'shish"
+                  title={t("plan.empty.title")}
+                  description={t("plan.empty.desc")}
+                  actionLabel={t("plan.empty.action")}
                   onAction={() => openSheet(null)}
                 />
               </CusCard>
@@ -205,13 +208,13 @@ export function FeatureMyPlan() {
                     />
                   );
                 })}
-                {canAdd ? <CusButton title="+ Reja qo'shish" variant="outline" onPress={() => openSheet(null)} /> : null}
+                {canAdd ? <CusButton title={t("plan.add")} variant="outline" onPress={() => openSheet(null)} /> : null}
               </>
             )}
 
             {p.error ? (
               <CusText tone="danger" className="text-center">
-                {SEND_ERROR[p.error.reason]}
+                {t(SEND_ERROR[p.error.reason])}
                 {p.error.reason === "rejected" && failedTitles ? `: ${failedTitles}` : ""}
               </CusText>
             ) : null}
@@ -220,12 +223,12 @@ export function FeatureMyPlan() {
             {p.changes > 0 ? (
               <View className="gap-2">
                 <CusButton
-                  title={`Soatga yuborish (${p.changes} ta o'zgarish)`}
+                  title={t("plan.send", { n: p.changes })}
                   loading={p.sending}
                   disabled={!p.connected}
                   onPress={p.send}
                 />
-                <CusButton title="Bekor qilish" variant="ghost" size="sm" disabled={p.sending} onPress={p.discard} />
+                <CusButton title={t("common.cancel")} variant="ghost" size="sm" disabled={p.sending} onPress={p.discard} />
               </View>
             ) : null}
           </>

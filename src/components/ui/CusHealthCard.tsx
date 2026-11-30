@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { CusText } from "./CusText";
@@ -46,6 +47,7 @@ export function CusHealthCard({
   children,
 }: Props) {
   const muted = useThemeColor("muted", "#6B7385");
+  const t = useT();
   const gradientId = `hc-${color.slice(1)}`;
 
   return (
@@ -98,7 +100,7 @@ export function CusHealthCard({
           </CusText>
           {!illustrated ? <Octicons name={icon} size={18} color={color} /> : null}
           {onInfo ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`${title} haqida ma'lumot`} onPress={onInfo} hitSlop={10}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("home.cardInfo", { v: title })} onPress={onInfo} hitSlop={10}>
               <Octicons name="info" size={16} color={muted} />
             </Pressable>
           ) : null}

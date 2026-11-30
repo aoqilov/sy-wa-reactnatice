@@ -1,7 +1,9 @@
+import { localized } from "@/shared/i18n/uz-cyrillic";
+
 import type { MetricKey } from "../api/get-metrics";
 
 // Home kartasi o'lchanmagan paytda qiymat o'rnida chiqadigan qisqa chorlov matni.
-export const METRIC_TAGLINES: Record<MetricKey, string> = {
+const TAGLINES_UZ: Record<MetricKey, string> = {
   pulse: "Yurak urishini kuzating, bir necha soniyada o'lchang",
   pressurePump: "Bosimni e'tiborsiz qoldirmang, muntazam o'lchab turing",
   oxygen: "Qondagi kislorod darajasini bilib oling",
@@ -13,6 +15,21 @@ export const METRIC_TAGLINES: Record<MetricKey, string> = {
   stress: "Stressni vaqtida sezing va dam oling",
   bodyComp: "Tana yog'i va mushak ulushini bilib oling",
 };
+
+const TAGLINES_RU: Record<MetricKey, string> = {
+  pulse: "Следите за сердцебиением, измерьте за несколько секунд",
+  pressurePump: "Не оставляйте давление без внимания, измеряйте регулярно",
+  oxygen: "Узнайте уровень кислорода в крови",
+  temperature: "Следите за температурой тела",
+  ecg: "Проверьте сердечный ритм прямо сейчас",
+  blood: "Холестерин и мочевая кислота, примерный анализ",
+  sugar: "Какой у вас сахар в крови? Узнайте прямо сейчас",
+  hrv: "Следите за вариабельностью сердечного ритма",
+  stress: "Вовремя замечайте стресс и отдыхайте",
+  bodyComp: "Узнайте долю жира и мышц в теле",
+};
+
+export const METRIC_TAGLINES = localized(TAGLINES_UZ, TAGLINES_RU);
 
 /** Me'yor chizig'i: shkala chegaralari va ketma-ket bo'laklar (har biri `to` gacha). */
 export type MetricRange = { min: number; max: number; bands: { to: number; color: string }[] };

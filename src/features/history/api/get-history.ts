@@ -3,6 +3,8 @@ import { bloodRows, bloodSummary } from "@/features/home/lib/blood";
 import { loadReadings, statusFor, type StoredReading } from "@/features/home/lib/readings";
 import type { BloodParts } from "@/shared/watch/measure";
 import { loadWatchHistory, type WatchRecord } from "@/shared/watch/watch-history";
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { currentT } from "@/shared/i18n/use-t";
 
 // History ma'lumoti — ikki manbadan, birlashtirilgan va vaqt bo'yicha tartiblangan:
 //  - "app": Home'da ilova orqali o'lchanganlar (telefonda saqlangan, features/home/lib/readings.ts);
@@ -14,7 +16,11 @@ import { loadWatchHistory, type WatchRecord } from "@/shared/watch/watch-history
 /** app — Home'da ilova orqali; watch — soatning o'zida qo'lda; auto — soat "Rejam" bo'yicha o'zi o'lchagan. */
 export type HistorySource = "app" | "watch" | "auto";
 
-export const SOURCE_LABEL: Record<HistorySource, string> = { app: "Ilova", watch: "Soat", auto: "Soat (avto)" };
+export const SOURCE_LABEL: Record<HistorySource, TranslationKey> = {
+  app: "source.app",
+  watch: "source.watch",
+  auto: "source.auto",
+};
 
 export type HistoryReading = {
   id: string;
@@ -55,12 +61,12 @@ export function formatNums(nums: number[], decimals: number) {
 
 /** Qon tahlilining beshta qiymati bir qatorda (tafsilotlar ro'yxati uchun). */
 function bloodNote(parts: BloodParts): string {
-  return bloodRows(parts)
+  return bloodRows(parts, currentT)
     .map((r) => `${r.label.split(" (")[0]} ${r.value}`)
     .join(" · ");
 }
 
-const RISK: Record<string, string> = { LOW: "soat: past xavf", MIDDLE: "soat: o'rta xavf", HIGH: "soat: yuqori xavf" };
+const RISK: Record<string, TranslationKey> = { LOW: "risk.LOW", MIDDLE: "risk.MIDDLE", HIGH: "risk.HIGH" };
 
 function fromApp(r: StoredReading): HistoryReading {
   const base = { id: `app-${r.key}-${r.at}`, key: r.key, at: r.at, status: r.status, source: "app" as const };
@@ -85,7 +91,7 @@ function fromWatch(r: WatchRecord): HistoryReading {
   });
   switch (r.kind) {
     case "bp":
-      return reading("pressurePump", [r.sys, r.dia], r.hr !== undefined ? `puls ${r.hr}` : undefined);
+      return reading("pressurePump", [r.sys, r.dia], r.hr !== undefined ? currentT("label.pulse", { v: r.hr }) : undefined);
     case "hr":
       return reading("pulse", [r.value]);
     case "spo2":
@@ -93,11 +99,11 @@ function fromWatch(r: WatchRecord): HistoryReading {
     case "temp":
       return reading("temperature", [r.value]);
     case "glucose":
-      return reading("sugar", [r.value], r.risk ? RISK[r.risk] : undefined);
+      return reading("sugar", [r.value], r.risk && RISK[r.risk] ? currentT(RISK[r.risk]) : undefined);
     case "hrv":
       return reading("hrv", [r.value]);
     case "blood": {
-      const s = bloodSummary(r.parts);
+      const s = bloodSummary(r.parts, currentT);
       return {
         id: `${source}-blood-${r.at}`,
         key: "blood",
@@ -119,6 +125,7 @@ export function mergeHistory(app: HistoryReading[], watch: HistoryReading[]): Hi
   return [...app, ...unique].sort((a, b) => b.at - a.at);
 }
 
+/** Joriy tilda (izohlar va nomlar). Til almashsa qayta chaqiriladi. */
 export async function getHistory(): Promise<{ metrics: Metric[]; readings: HistoryReading[] }> {
   const [metrics, app, watch] = await Promise.all([getMetrics(), loadReadings(), loadWatchHistory()]);
   // Avval saqlangan HRV yozuvlari ko'rsatilmaydi (HRV olib tashlangan).

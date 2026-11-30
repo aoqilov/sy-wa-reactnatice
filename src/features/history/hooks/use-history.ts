@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Metric } from "@/features/home/api/get-metrics";
+import { useLanguage } from "@/shared/settings/settings";
 import { useWatchConnection } from "@/shared/watch/watch-connection";
 import { loadLastSync, type SyncFailure, syncWatchHistory } from "@/shared/watch/watch-history";
 
@@ -29,12 +30,14 @@ export function useHistory(period: Period, { sync: withSync = true }: { sync?: b
   const [sync, setSync] = useState<SyncState>({ syncing: false, lastSyncAt: null, error: null });
   const syncingRef = useRef(false);
   const lastSyncRef = useRef<number | null>(null);
+  const language = useLanguage();
 
   const reload = useCallback(async () => {
     const next = await getHistory();
     setNow(new Date());
     setData(next);
-  }, []);
+    // Til almashsa nomlar va izohlar shu tilda qayta yig'iladi.
+  }, [language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Oxirgi sinxron vaqti (ko'rsatish uchun). Ma'lumotning o'zi quyidagi fokus effektida yuklanadi.
   useEffect(() => {

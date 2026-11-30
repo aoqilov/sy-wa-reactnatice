@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { type Language, useLanguage } from "@/shared/settings/settings";
+import { getLanguage, type Language, useLanguage } from "@/shared/settings/settings";
 
 import { TranslationKey, translations } from "./translations";
 
@@ -14,6 +14,9 @@ export function translator(language: Language): Translate {
       params && name in params ? String(params[name]) : match,
     );
 }
+
+/** Hook'dan tashqarida joriy til bilan tarjima (ma'lumot qatlami). Til almashsa, chaqiruvchi hook qayta hisoblashi kerak. */
+export const currentT: Translate = (key, params) => translator(getLanguage())(key, params);
 
 // Til almashsa, `t` ishlatilgan hamma komponent o'zi qayta chiziladi.
 export function useT(): Translate {

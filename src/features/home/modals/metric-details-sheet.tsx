@@ -1,6 +1,7 @@
 import { View } from "react-native";
 
 import { CusBadge, CusBottomSheet, CusCard, CusDivider, CusListItem, CusText } from "@/components/ui";
+import { useT } from "@/shared/i18n/use-t";
 
 import { Metric, MetricStatus } from "../api/get-metrics";
 
@@ -29,8 +30,9 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 // Tanlangan o'lchov bo'yicha batafsil ma'lumot va tarix (pastdan chiqadigan oyna).
 export function MetricDetailsSheet({ metric, visible, onClose }: Props) {
+  const t = useT();
   return (
-    <CusBottomSheet visible={visible} onClose={onClose} title={`${metric.title}: batafsil`}>
+    <CusBottomSheet visible={visible} onClose={onClose} title={t("measure.details.title", { v: metric.title })}>
       <View className="items-center gap-1">
         <CusText className="text-5xl font-bold">{metric.value}</CusText>
         <CusText tone="muted">{metric.unit}</CusText>
@@ -41,23 +43,23 @@ export function MetricDetailsSheet({ metric, visible, onClose }: Props) {
       </View>
 
       <CusCard className="gap-3">
-        <CusText variant="heading">Bugun</CusText>
+        <CusText variant="heading">{t("measure.today")}</CusText>
         <View className="flex-row">
-          <Stat label="Min" value={metric.summary.min} />
-          <Stat label="O'rtacha" value={metric.summary.avg} />
-          <Stat label="Maks" value={metric.summary.max} />
+          <Stat label={t("stat.min")} value={metric.summary.min} />
+          <Stat label={t("stat.avg")} value={metric.summary.avg} />
+          <Stat label={t("stat.max")} value={metric.summary.max} />
         </View>
       </CusCard>
 
       <CusCard className="gap-1">
         <CusText variant="caption" tone="muted">
-          Normal ko&apos;rsatkich
+          {t("measure.details.normal")}
         </CusText>
         <CusText>{metric.normalRange}</CusText>
       </CusCard>
 
       <View className="gap-2">
-        <CusText variant="heading">Tarix</CusText>
+        <CusText variant="heading">{t("measure.details.history")}</CusText>
         <CusCard className="p-0">
           {metric.history.map((h, i) => (
             <View key={`${h.time}-${i}`}>
