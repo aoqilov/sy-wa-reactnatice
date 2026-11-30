@@ -19,6 +19,7 @@ import { useMetrics } from "./hooks/use-metrics";
 import { localizeLabel } from "./lib/labels";
 import type { StoredReading } from "./lib/readings";
 import { MetricGuideSheet } from "./modals/metric-guide-sheet";
+import { PositionCheckSheet } from "./modals/position-check-sheet";
 
 const STATUS_TONE: Record<MetricStatus, "success" | "warning" | "danger"> = {
   normal: "success",
@@ -34,6 +35,9 @@ const hhmm = (at: number) => {
 // Ko'p quvvat oladigan o'lchovlar (nasos, EKG elektrodi, tana tarkibi): batareya shundan past bo'lsa boshlanmaydi.
 const LOW_BATTERY_METRICS: readonly MetricKey[] = ["pressurePump", "ecg", "bodyComp"];
 const MIN_BATTERY = 25;
+// Natija qo'l holatiga kuchli bog'liq o'lchovlar: "Boshlash" bosilganda avval holat videosi va "Siz shu holatdamisiz?"
+// so'raladi, o'lchov faqat "Ha" dan keyin boshlanadi.
+const POSITION_CHECK_METRICS: readonly MetricKey[] = ["pressurePump"];
 
 const startOfToday = () => {
   const d = new Date();
@@ -90,6 +94,8 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
   // Batareya hali o'qilmagan bo'lsa (null) bloklamaymiz: ulangan zahoti sahifa bekorga yopilmasin.
   const lowBattery = LOW_BATTERY_METRICS.includes(metricKey) && battery !== null && battery < MIN_BATTERY;
   const [guideOpen, setGuideOpen] = useState(false);
+  const [positionOpen, setPositionOpen] = useState(false);
+  const needsPositionCheck = POSITION_CHECK_METRICS.includes(metricKey);
   // "Bugun" chegarasi sahifa ochilganda bir marta olinadi (render paytida Date.now() chaqirilmasin).
   const [todayFrom] = useState(startOfToday);
 
@@ -127,7 +133,7 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
             measuring={measuring}
             progress={progress}
             display={display}
-            onStart={lowBattery ? () => {} : start}
+            onStart={lowBattery ? () => {} : needsPositionCheck ? () => setPositionOpen(true) : start}
             onCancel={cancel}
           />
 
@@ -164,6 +170,18 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
       {lowBattery ? <LowBatteryOverlay battery={battery} min={MIN_BATTERY} /> : null}
 
       <MetricGuideSheet metric={current} visible={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      {needsPositionCheck ? (
+        <PositionCheckSheet
+          metric={current}
+          visible={positionOpen}
+          onConfirm={() => {
+            setPositionOpen(false);
+            start();
+          }}
+          onClose={() => setPositionOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }

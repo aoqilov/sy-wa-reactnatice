@@ -22,22 +22,37 @@ export type SyncState = {
  * History ma'lumoti: avval telefonda saqlangani darhol ko'rinadi (Home o'lchovlari + oldingi sinxron), keyin soat
  * ulangan bo'lsa soat xotirasidagi yangi yozuvlar o'qiladi va ro'yxat yangilanadi. Sahifa har ochilganda (fokus)
  * sinxron qilinadi, lekin bir daqiqada ko'pi bilan bir marta; "Yangilash" tugmasi esa darhol.
+ * person — qarindosh (Oila): uning ma'lumoti o'qiladi, soat bilan sinxron qilinmaydi.
  */
-export function useHistory(period: Period, { sync: withSync = true }: { sync?: boolean } = {}) {
+export function useHistory(
+  period: Period,
+  { sync: syncOption = true, person = null }: { sync?: boolean; person?: string | null } = {},
+) {
+  const withSync = syncOption && !person;
   const { status } = useWatchConnection();
   const [now, setNow] = useState(() => new Date());
-  const [data, setData] = useState<{ metrics: Metric[]; readings: HistoryReading[] } | null>(null);
+  // `person` — ma'lumot kimniki: boshqa odamga o'tilganda oldingisining ma'lumoti bir lahza ham ko'rinmaydi.
+  const [loaded, setLoaded] = useState<{ person: string | null; metrics: Metric[]; readings: HistoryReading[] } | null>(
+    null,
+  );
+  const data = loaded && loaded.person === person ? loaded : null;
   const [sync, setSync] = useState<SyncState>({ syncing: false, lastSyncAt: null, error: null });
   const syncingRef = useRef(false);
   const lastSyncRef = useRef<number | null>(null);
+  const personRef = useRef(person);
   const language = useLanguage();
 
+  useEffect(() => {
+    personRef.current = person;
+  }, [person]);
+
   const reload = useCallback(async () => {
-    const next = await getHistory();
+    const next = await getHistory(person);
+    if (personRef.current !== person) return; // javob kelguncha boshqa odam tanlangan
     setNow(new Date());
-    setData(next);
+    setLoaded({ person, ...next });
     // Til almashsa nomlar va izohlar shu tilda qayta yig'iladi.
-  }, [language]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [language, person]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Oxirgi sinxron vaqti (ko'rsatish uchun). Ma'lumotning o'zi quyidagi fokus effektida yuklanadi.
   useEffect(() => {
@@ -81,5 +96,14 @@ export function useHistory(period: Period, { sync: withSync = true }: { sync?: b
     [data, period, now],
   );
 
-  return { summaries, loading: data === null, now, sync, refresh: () => runSync(true), connected: status === "ready" };
+  return {
+    summaries,
+    loading: data === null,
+    now,
+    sync,
+    refresh: () => runSync(true),
+    connected: status === "ready",
+    /** Eng oxirgi o'lchov vaqti (qarindosh uchun "yangilandi"). */
+    latestAt: data?.readings[0]?.at ?? null,
+  };
 }

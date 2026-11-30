@@ -38,7 +38,7 @@ export function BodyHistoryCard({ onPress }: { onPress: () => void }) {
         <>
           <View className="flex-row gap-6">
             <Stat value={`${last.parts.fatPct.toFixed(1)} %`} label={t("body.fatPct")} />
-            {last.parts.muscleKg !== undefined ? <Stat value={`${last.parts.muscleKg.toFixed(1)} kg`} label={t("body.muscleKg")} /> : null}
+            {last.parts.muscleKg !== undefined ? <Stat value={`${last.parts.muscleKg.toFixed(1)} ${t("profile.unit.kg")}`} label={t("body.muscleKg")} /> : null}
             <Stat value={last.parts.bmi.toFixed(1)} label={t("body.bmi")} />
           </View>
           <View className="flex-row items-center justify-between">

@@ -158,7 +158,7 @@ function Composition({ parts, person, onEditWeight }: { parts: BodyParts; person
       <CusText>
         {items
           .filter(([, kg]) => kg > 0)
-          .map(([label, kg]) => `${label} ${kg.toFixed(1)} kg`)
+          .map(([label, kg]) => `${label} ${kg.toFixed(1)} ${t("profile.unit.kg")}`)
           .join(" · ")}
       </CusText>
     </View>

@@ -11,7 +11,8 @@ import { formatDateTime } from "../lib/format-date";
 
 // Bitta qon tahlili natijasi (/history/blood/[id]), EKG hisoboti kabi oddiy matn: sana, manba, xulosa va har bir
 // ko'rsatkichning qiymati, me'yori va holati.
-export function BloodReportPage({ id }: { id: string }) {
+// person — qarindoshning userId si (Oila).
+export function BloodReportPage({ id, person }: { id: string; person?: string }) {
   const t = useT();
   const tabBarSpace = useTabBarSpace();
   // undefined — o'qilmoqda, null — topilmadi.
@@ -19,13 +20,13 @@ export function BloodReportPage({ id }: { id: string }) {
 
   useEffect(() => {
     let alive = true;
-    void getHistory().then(({ readings }) => {
+    void getHistory(person).then(({ readings }) => {
       if (alive) setRecord(readings.find((r) => r.id === id && r.blood) ?? null);
     });
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, person]);
 
   return (
     <View className="flex-1 bg-background">

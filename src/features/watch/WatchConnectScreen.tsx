@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CusButton, CusCard, CusImage, CusListItem, CusText } from "@/components/ui";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
+import { localizeConnectionMessage } from "@/shared/watch/connection-message";
 import { type LastWatch, loadLastWatch } from "@/shared/watch/last-watch";
 import {
   type DisconnectAllResult,
@@ -170,9 +171,9 @@ export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
               />
             </View>
           ) : message ? (
-            // Oxirgi ulanish xato bilan tugagan (masalan parol noto'g'ri): sababi native qatlamdan
+            // Oxirgi ulanish xato bilan tugagan (masalan parol noto'g'ri): sababi native qatlamdan, joriy tilga o'girilgan
             <CusText tone="danger" className="text-center">
-              {message}
+              {localizeConnectionMessage(message, t)}
             </CusText>
           ) : null}
 

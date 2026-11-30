@@ -33,7 +33,7 @@ const UZ: Record<MetricKey, MetricGuide> = {
   pressurePump: {
     steps: [
       "Orqangizni suyab o'tiring, oyoqlarni kesishtirmang.",
-      "Soatni bilakka taqing. Tirsakni stolga tirab, bilakni gorizontal va soatni yurak balandligida tuting: soat qo'l holatini ichidagi harakat datchigi bilan tekshiradi.",
+      "Soatni bilakka taqing. Soatli qo'lni tirsakdan bukib, soatni ko'krak oldida yurak balandligida tuting: soat qo'l holatini ichidagi harakat datchigi bilan tekshiradi.",
       "\"Boshlash\" ni bosing, nasos bilakni havo bilan siqadi.",
       "Gaplashmang va qimirlamang, natija chiqquncha kuting.",
     ],
@@ -201,7 +201,7 @@ const RU: Record<MetricKey, MetricGuide> = {
   pressurePump: {
     steps: [
       "Сядьте, опираясь на спинку, не скрещивайте ноги.",
-      "Наденьте часы на запястье. Обопритесь локтем о стол, держите запястье горизонтально, а часы на уровне сердца: часы проверяют положение руки встроенным датчиком движения.",
+      "Наденьте часы на запястье. Согните руку с часами в локте и держите часы у груди на уровне сердца: часы проверяют положение руки встроенным датчиком движения.",
       "Нажмите «Начать», насос сожмёт запястье воздухом.",
       "Не разговаривайте и не двигайтесь, дождитесь результата.",
     ],

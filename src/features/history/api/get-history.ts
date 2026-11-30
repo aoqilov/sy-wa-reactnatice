@@ -1,3 +1,4 @@
+import { getFamilyRecords } from "@/features/family";
 import { getMetrics, Metric, MetricKey, MetricStatus } from "@/features/home/api/get-metrics";
 import { bloodRows, bloodSummary } from "@/features/home/lib/blood";
 import { loadReadings, statusFor, type StoredReading } from "@/features/home/lib/readings";
@@ -125,8 +126,20 @@ export function mergeHistory(app: HistoryReading[], watch: HistoryReading[]): Hi
   return [...app, ...unique].sort((a, b) => b.at - a.at);
 }
 
-/** Joriy tilda (izohlar va nomlar). Til almashsa qayta chaqiriladi. */
-export async function getHistory(): Promise<{ metrics: Metric[]; readings: HistoryReading[] }> {
+/**
+ * Joriy tilda (izohlar va nomlar). Til almashsa qayta chaqiriladi.
+ * person — qarindoshning userId si (Oila): uning soat yozuvlari (mock "server"dan), faqat yozuvi bor o'lchov
+ * turlari bilan. Berilmasa — o'zimniki (telefondagi ilova va soat yozuvlari).
+ */
+export async function getHistory(person?: string | null): Promise<{ metrics: Metric[]; readings: HistoryReading[] }> {
+  if (person) {
+    const [metrics, records] = await Promise.all([getMetrics(), getFamilyRecords(person, HISTORY_DAYS)]);
+    const readings = records
+      .map(fromWatch)
+      .filter((r) => r.key !== "hrv")
+      .sort((a, b) => b.at - a.at);
+    return { metrics: metrics.filter((m) => readings.some((r) => r.key === m.key)), readings };
+  }
   const [metrics, app, watch] = await Promise.all([getMetrics(), loadReadings(), loadWatchHistory()]);
   // Avval saqlangan HRV yozuvlari ko'rsatilmaydi (HRV olib tashlangan).
   const shown = mergeHistory(app.map(fromApp), watch.map(fromWatch)).filter((r) => r.key !== "hrv");
