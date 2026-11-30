@@ -1,7 +1,12 @@
 package expo.modules.veepoowatch
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -514,6 +519,71 @@ class WatchController(
     dropConnection()
     emitConn("disconnected")
   }
+
+  /**
+   * "Hamma soatlarni uzish": o'z ulanishimiz, keyin telefonga BLE (GATT) orqali ulangan har bir qurilma. Har biriga
+   * qisqa ulanib, darhol uzamiz: aloqani boshqa ilova (masalan soatning rasmiy ilovasi) ushlab turmagan bo'lsa,
+   * tizim uni yopadi (oldingi sessiyadan osilib qolgan aloqa ham). Boshqa ilova ushlab turgan aloqani va klassik
+   * Bluetooth juftlashuvini (qo'ng'iroq uchun) oddiy ilova uza olmaydi: ular "left" ro'yxatida qaytadi, foydalanuvchi
+   * Bluetooth sozlamalaridan uzadi.
+   * Natija: "event" {type: "disconnectAll", found, left: [nomi yoki manzili]}.
+   */
+  @SuppressLint("MissingPermission")
+  fun disconnectAll() = safe("disconnectAll") {
+    if (scanning) {
+      scanning = false
+      try {
+        manager.stopScanDevice()
+      } catch (ignored: Throwable) {
+        // Skan allaqachon to'xtagan.
+      }
+      emitEvent("scan", mapOf("state" to "stopped"))
+    }
+    dropConnection()
+    emitConn("disconnected")
+
+    val found = connectedGattDevices()
+    val gatts = found.mapNotNull { device ->
+      try {
+        device.connectGatt(
+          appContext,
+          false,
+          object : BluetoothGattCallback() {
+            override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+              if (newState == BluetoothProfile.STATE_CONNECTED) gatt.disconnect()
+            }
+          },
+        )
+      } catch (ignored: Throwable) {
+        null
+      }
+    }
+    // Tizim aloqani yopishi uchun vaqt beramiz, keyin hammasini yopib, qolganlarini aytamiz.
+    mainHandler.postDelayed({
+      gatts.forEach { gatt ->
+        try {
+          gatt.disconnect()
+          gatt.close()
+        } catch (ignored: Throwable) {
+          // Allaqachon yopilgan.
+        }
+      }
+      val left = connectedGattDevices().map { device ->
+        val name = try { device.name } catch (ignored: SecurityException) { null }
+        name ?: device.address
+      }
+      emitData("disconnectAll", "found" to found.size, "left" to left)
+    }, DISCONNECT_ALL_WAIT_MS)
+  }
+
+  /** Telefonga hozir BLE (GATT) orqali ulangan qurilmalar (har qanday ilova ulagan). Ruxsat bo'lmasa — bo'sh. */
+  @SuppressLint("MissingPermission")
+  private fun connectedGattDevices(): List<BluetoothDevice> =
+    try {
+      appContext.getSystemService(BluetoothManager::class.java)?.getConnectedDevices(BluetoothProfile.GATT).orEmpty()
+    } catch (ignored: SecurityException) {
+      emptyList() // BLUETOOTH_CONNECT ruxsati yo'q
+    }
 
   // ---------------------------------------------------------------- o'qishlar
 
@@ -2198,6 +2268,7 @@ class WatchController(
   companion object {
     private const val DEFAULT_PASSWORD = "0000"
     private const val ECG_GAIN = 20 // EcgUtil kuchaytirishi (vendor demo qiymati)
+    private const val DISCONNECT_ALL_WAIT_MS = 4_000L // "hamma soatlarni uzish": tizim aloqalarni yopishini kutish
     private const val JL_ERR_VERSION_NOT_MATCH = 16896 // Jieli WatchError: "File information does not match"
     /** History sinxroni: JS'dagi tur nomi → SDK turi. */
     private val MANUAL_TYPES = mapOf(

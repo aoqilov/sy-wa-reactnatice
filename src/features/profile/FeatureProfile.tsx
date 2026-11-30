@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 
 import { CusAccordion, CusButton, CusDivider, CusScrollView, CusText } from "@/components/ui";
+import { clearFamily, FamilyEntryCard } from "@/features/family";
 import { useT } from "@/shared/i18n/use-t";
 
 import { LanguagePicker } from "./components/language-picker";
@@ -27,7 +28,8 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 // Profil sahifasi: tepada ism va avatar, pastda ochilib-yopiladigan bo'limlar:
 //  1. Shaxsiy ma'lumotlar (standart ochiq) — ism, familiya, tug'ilgan yil, yosh, jins
 //  2. Tana ko'rsatkichlari — bo'y, vazn, tana massasi indeksi
-//  3. Sozlamalar — til, interfeys kattaligi, mavzu
+//  3. Oila — yaqinlar bilan ma'lumot almashish (alohida sahifa: /profile/family)
+//  4. Sozlamalar — til, interfeys kattaligi, mavzu
 // Oxirida amallar: tahrirlash, chiqish.
 export function FeatureProfile() {
   const t = useT();
@@ -81,6 +83,8 @@ export function FeatureProfile() {
           <InfoRow label={t("profile.bmi")} value={`${bmi} · ${t(bmiCategoryKey(bmi))}`} />
         </CusAccordion>
 
+        <FamilyEntryCard />
+
         <CusAccordion title={t("profile.settings")} icon="gear">
           <View className="gap-4">
             <SettingGroup title={t("profile.language")}>
@@ -100,7 +104,14 @@ export function FeatureProfile() {
         <View className="gap-3 pt-2">
           <CusButton title={t("profile.edit")} onPress={() => router.push("/profile/edit")} />
           {/* Ma'lumotni o'chiradi va /login'ga qaytaradi (root layout o'zi yo'naltiradi). */}
-          <CusButton title={t("profile.logout")} variant="outline" onPress={clear} />
+          <CusButton
+            title={t("profile.logout")}
+            variant="outline"
+            onPress={() => {
+              void clearFamily();
+              void clear();
+            }}
+          />
         </View>
       </CusScrollView>
     </View>

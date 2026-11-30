@@ -6,6 +6,7 @@ import { useWatchPersonSync } from "@/features/activity";
 import { startRoutineRunner } from "@/features/myplan/lib/routine-runner";
 import { AppHeader } from "@/widgets/app-header/AppHeader";
 import { AppTabs } from "@/widgets/app-tabs/AppTabs";
+import { InAppNotice } from "@/widgets/in-app-notice/InAppNotice";
 import { WatchGate } from "@/widgets/watch-gate/WatchGate";
 
 // Asosiy ilova (header + tab bar). Faqat profil to'ldirilgandan keyin ochiladi — root layout himoyalaydi.
@@ -30,8 +31,11 @@ export default function AppLayout() {
         style={{ height: insets.bottom }}
       />
 
-      {/* Eng oxirgi bola: hamma narsa (header, tab bar, pastki chiziq) ustida turadi */}
+      {/* Hamma narsa (header, tab bar, pastki chiziq) ustida turadi */}
       <WatchGate />
+
+      {/* Ilova ichidagi bildirishnoma (oila takliflari): hammasidan ustun */}
+      <InAppNotice />
     </View>
   );
 }

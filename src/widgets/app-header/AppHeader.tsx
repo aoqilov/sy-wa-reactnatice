@@ -23,7 +23,7 @@ export function AppHeader() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Soat sahifasini ochish"
+      accessibilityLabel={t("home.openWatch")}
       // `navigate`: tab'lar orasida o'tadi (push kabi ustiga yangi nusxa qo'shmaydi)
       onPress={() => router.navigate("/watch")}
       className="flex-row items-center justify-between border-b border-border bg-surface px-4 pb-3"

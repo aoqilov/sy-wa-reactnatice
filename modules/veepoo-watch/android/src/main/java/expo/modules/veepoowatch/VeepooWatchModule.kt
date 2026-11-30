@@ -84,6 +84,7 @@ class VeepooWatchModule : Module() {
     Function("stopScan") { controller().stopScan() }
     Function("connect") { id: String, confirmOnWatch: Boolean -> controller().connect(id, confirmOnWatch) }
     Function("disconnect") { controller().disconnect() }
+    Function("disconnectAll") { controller().disconnectAll() }
     Function("getConnectionState") { controller().connectionSnapshot() }
 
     // O'lchovlar

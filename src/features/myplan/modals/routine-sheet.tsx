@@ -4,10 +4,11 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { CusBottomSheet, CusButton, CusCard, CusChip, CusText } from "@/components/ui";
 import type { Metric, MetricKey } from "@/features/home/api/get-metrics";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { INTERVALS, type Routine, ROUTINE_KEYS } from "../api/routines";
-import { DAY_END, intervalText, perDay } from "../lib/schedule";
+import { DAY_END, intervalShort, intervalText, perDay } from "../lib/schedule";
 
 const GAP = 8;
 const PADDING = 16; // sheet ichki chetlari (CusBottomSheet: p-4)
@@ -23,15 +24,13 @@ type Props = {
   onDelete: (key: MetricKey) => void;
 };
 
-/** "5 daq", "1 soat", "2 soat". */
-const label = (min: number) => (min >= 60 && min % 60 === 0 ? `${min / 60} soat` : `${min} daq`);
-
 // Rutina qo'shish yoki tahrirlash: 1) o'lchov, 2) necha daqiqada bir marta, 3) saqlash. Ochilganda `key` o'zgartiriladi
 // (ota komponentda), shuning uchun qoralama har safar yangi boshlanadi.
 export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, onSave, onDelete }: Props) {
   const { width } = useWindowDimensions();
   const primary = useThemeColor("primary", "#1E6FEB");
   const muted = useThemeColor("muted", "#6B7385");
+  const t = useT();
 
   const editing = editingKey ? routines.find((r) => r.key === editingKey) : undefined;
   const [selectedKey, setSelectedKey] = useState<MetricKey | null>(editingKey);
@@ -42,10 +41,10 @@ export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, 
   const selected = metrics.find((m) => m.key === selectedKey);
 
   return (
-    <CusBottomSheet visible={visible} onClose={onClose} initialSnap="full" title={editing ? "Rutinani tahrirlash" : "Yangi rutina"}>
+    <CusBottomSheet visible={visible} onClose={onClose} initialSnap="full" title={editing ? t("routine.sheet.edit") : t("routine.sheet.new")}>
       {/* 1. Nimani o'lchaymiz */}
       <View className="gap-2">
-        <CusText variant="heading">1. Nimani o&apos;lchaymiz?</CusText>
+        <CusText variant="heading">{t("plan.sheet.what")}</CusText>
         <View className="flex-row flex-wrap" style={{ gap: GAP }}>
           {selectable.map((m) => {
             const taken = routines.some((r) => r.key === m.key) && m.key !== editingKey;
@@ -69,7 +68,7 @@ export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, 
                 {active ? <Octicons name="check" size={14} color={primary} /> : null}
                 {taken && !editingKey ? (
                   <CusText variant="caption" tone="muted">
-                    bor
+                    {t("plan.sheet.taken")}
                   </CusText>
                 ) : null}
               </Pressable>
@@ -77,16 +76,16 @@ export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, 
           })}
         </View>
         <CusText variant="caption" tone="muted">
-          EKG va tana tarkibi rutinaga qo&apos;shilmaydi: ular uchun barmoqni elektrodga qo&apos;yish kerak.
+          {t("routine.sheet.note")}
         </CusText>
       </View>
 
       {/* 2. Vaqt */}
       <View className="gap-2">
-        <CusText variant="heading">2. Necha daqiqada bir marta?</CusText>
+        <CusText variant="heading">{t("plan.sheet.how")}</CusText>
         <View className="flex-row flex-wrap gap-2">
           {INTERVALS.map((p) => (
-            <CusChip key={p} label={label(p)} selected={interval === p} onPress={() => setIntervalMin(p)} />
+            <CusChip key={p} label={intervalShort(p, t)} selected={interval === p} onPress={() => setIntervalMin(p)} />
           ))}
         </View>
       </View>
@@ -96,14 +95,18 @@ export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, 
         <Octicons name="info" size={16} color={primary} />
         <CusText className="flex-1">
           {selected
-            ? `${selected.title} har ${intervalText(interval)} o'lchanadi: kuniga ~${perDay(interval, 0, DAY_END)} ta.`
-            : "Avval o'lchovni tanlang."}
+            ? t("routine.sheet.summary", {
+                title: selected.title,
+                every: intervalText(interval, t),
+                n: perDay(interval, 0, DAY_END),
+              })
+            : t("plan.sheet.pickFirst")}
         </CusText>
       </CusCard>
 
       {/* 3. Saqlash */}
       <CusButton
-        title="Saqlash"
+        title={t("common.save")}
         disabled={!selected}
         onPress={() => {
           if (!selectedKey) return;
@@ -113,7 +116,7 @@ export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, 
       />
       {editing ? (
         <CusButton
-          title="Rutinani o'chirish"
+          title={t("routine.sheet.delete")}
           variant="outline"
           onPress={() => {
             onDelete(editing.key);

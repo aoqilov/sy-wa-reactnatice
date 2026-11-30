@@ -2,6 +2,9 @@ import type { ComponentProps } from "react";
 
 import type Octicons from "@expo/vector-icons/Octicons";
 
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { currentT } from "@/shared/i18n/use-t";
+
 import type { BloodRow } from "../lib/blood";
 
 export type MetricStatus = "normal" | "warning" | "danger";
@@ -37,52 +40,44 @@ export type Metric = {
 // O'lchanmagan o'lchovning qiymati o'rnida ko'rinadi.
 export const EMPTY_VALUE = "--";
 
-type MetricInfo = Pick<Metric, "key" | "title" | "icon" | "unit" | "normalRange">;
+type MetricInfo = Pick<Metric, "key" | "icon">;
 
-// Faqat o'zgarmas ma'lumot. Qiymatlar, holat va tarix soatda o'lchangach to'ldiriladi
-// (features/home/hooks/use-measurement.ts va lib/readings.ts).
+// Faqat o'zgarmas ma'lumot. Nomi, birligi va me'yori tarjimada: metric.<key>.title / .unit / .norm.
+// Qiymatlar, holat va tarix soatda o'lchangach to'ldiriladi (features/home/hooks/use-measurement.ts va lib/readings.ts).
+// HRV alohida o'lchov sifatida olib tashlangan (2026-11-16); EKG hisobotidagi HRV qiymati qoladi.
 const METRICS: MetricInfo[] = [
-  { key: "pulse", title: "Puls", icon: "pulse", unit: "zarb/daq", normalRange: "60-100 zarb/daq" },
-  { key: "pressurePump", title: "Bosim (nasos)", icon: "meter", unit: "mmHg", normalRange: "120/80 mmHg gacha" },
-  { key: "oxygen", title: "Kislorod", icon: "heart", unit: "% SpO2", normalRange: "95-100 %" },
-  { key: "temperature", title: "Temperatura", icon: "flame", unit: "°C", normalRange: "36.1-37.2 °C" },
+  { key: "pulse", icon: "pulse" },
+  { key: "pressurePump", icon: "meter" },
+  { key: "oxygen", icon: "heart" },
+  { key: "temperature", icon: "flame" },
   // Qiymat — EKG o'lchovidagi puls; HRV va QTc tafsilotlarda (lib/readings.ts).
-  { key: "ecg", title: "EKG", icon: "graph", unit: "zarb/daq", normalRange: "60-100 zarb/daq" },
-  // Soat 5 ta ko'rsatkich beradi (lipidlar va siydik kislotasi); qiymat o'rnida — nechtasi me'yorda, hammasi
-  // Tarix sahifasida (qon tahlili tarixi kartasi).
-  {
-    key: "blood",
-    title: "Qon tahlili",
-    icon: "beaker",
-    unit: "ko'rsatkich me'yorda",
-    normalRange: "Xolesterin < 5.2, triglitseridlar < 1.7, HDL > 1.0, LDL < 3.4 mmol/l; siydik kislotasi 150-420 µmol/l",
-  },
-  { key: "sugar", title: "Shakar", icon: "sparkle", unit: "mmol/l", normalRange: "3.9-5.6 mmol/l (och qoringa)" },
-  // HRV alohida o'lchov sifatida olib tashlangan (2026-11-16); EKG hisobotidagi HRV qiymati qoladi.
+  { key: "ecg", icon: "graph" },
+  // Soat 5 ta ko'rsatkich beradi (lipidlar va siydik kislotasi); qiymat o'rnida — nechtasi me'yorda.
+  { key: "blood", icon: "beaker" },
+  { key: "sugar", icon: "sparkle" },
   // Soatning stress indeksi (0..100), optik datchik bo'yicha.
-  { key: "stress", title: "Stress", icon: "smiley", unit: "/ 100", normalRange: "0-50: me'yorda, 50 dan yuqori: ko'tarilgan" },
+  { key: "stress", icon: "smiley" },
   // Tana tarkibi elektrod orqali (bioimpedans), taxminiy. Qiymat — yog' ulushi; qolganlari natija qatorida.
-  {
-    key: "bodyComp",
-    title: "Tana tarkibi",
-    icon: "person",
-    unit: "% yog'",
-    normalRange: "Yog' ulushi: erkaklar ~10-20 %, ayollar ~18-28 % (taxminiy)",
-  },
+  { key: "bodyComp", icon: "person" },
 ];
 
 function blank(info: MetricInfo): Metric {
+  const k = (part: "title" | "unit" | "norm") => currentT(`metric.${info.key}.${part}` as TranslationKey);
   return {
     ...info,
+    title: k("title"),
+    unit: k("unit"),
+    normalRange: k("norm"),
     value: EMPTY_VALUE,
     status: "normal",
     statusLabel: "—",
-    updatedAt: "O'lchanmagan",
+    updatedAt: currentT("measure.notMeasured"),
     summary: { min: EMPTY_VALUE, avg: EMPTY_VALUE, max: EMPTY_VALUE },
     history: [],
   };
 }
 
+/** Joriy tilda. Til almashsa qayta chaqiriladi (useMetrics). */
 export async function getMetrics(): Promise<Metric[]> {
   return METRICS.map(blank);
 }

@@ -11,9 +11,11 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 import { CusText } from "@/components/ui";
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import type { MetricKey } from "../api/get-metrics";
@@ -110,7 +112,8 @@ function WatchCase({ accent }: { accent: string }) {
 }
 
 /** Kichik yorliq ("Taxminiy baho"). */
-function Chip({ x, y, label, color }: { x: number; y: number; label: string; color: string }) {
+function Chip({ x, y, color }: { x: number; y: number; color: string }) {
+  const label = useT()("measure.guide.estimate");
   return (
     <>
       <Rect x={x} y={y} width={label.length * 6.2 + 18} height={22} rx={11} fill={withAlpha(color, 0.18)} />
@@ -213,45 +216,110 @@ function OxygenScene({ t, color }: SceneProps) {
   );
 }
 
-// ---- Bosim: bilakdagi yostiqcha shishadi, manometr strelkasi, yurak balandligi chizig'i ----
+// ---- Bosim: o'tirgan odam (old tomondan), soatli qo'l tirsakdan bukilgan, soat ko'krakda — yurak balandligida.
+// Manjet (soat tasmasi) shishadi, manometr strelkasi ko'tariladi, yurak belgisi urib turadi. ----
+
+const SHIRT = "#94A3B8";
+const SLEEVE = "#64748B";
+const HAIR = "#334155";
+/**
+ * Soatli qo'l: yelka → tirsak (ko'krak ostida, tanaga yaqin) → bilak ko'krak ustidan qarama-qarshi tomonga diagonal
+ * ko'tariladi. Soat bilakda (shu chiziq ustida), yurak balandligida; angle — bilakning vertikaldan qiyaligi.
+ */
+const BP_ARM = { shoulder: [204, 50], elbow: [190, 144], wrist: [138, 80], hand: [132, 72] } as const;
+const BP_WATCH = { x: 147, y: 91, angle: -39 };
 
 function PressureScene({ t, color, muted }: SceneProps) {
+  const tr = useT(); // `t` — animatsiya vaqti
   const inflate = (v: number) => {
     "worklet";
     return interpolate(v, [0, 0.1, 0.55, 0.7, 0.9, 1], [0, 0, 1, 1, 0, 0]);
   };
-  const strap = useAnimatedProps(() => {
+  // Manjet bilak bo'ylab qalinlashadi (soatning o'z koordinatasida: bilak — vertikal o'q).
+  const cuff = useAnimatedProps(() => {
     const k = inflate(t.get());
-    return { x: 148 - 6 * k, width: 26 + 12 * k };
+    return { x: -12 - 2 * k, y: -9 - 6 * k, width: 24 + 4 * k, height: 18 + 12 * k };
   });
-  const tint = useAnimatedProps(() => {
+  const cuffTint = useAnimatedProps(() => {
     const k = inflate(t.get());
-    return { x: 148 - 6 * k, width: 26 + 12 * k, opacity: 0.6 * k };
+    return { x: -12 - 2 * k, y: -9 - 6 * k, width: 24 + 4 * k, height: 18 + 12 * k, opacity: 0.6 * k };
   });
   const needle = useAnimatedProps(() => {
     const a = Math.PI + Math.PI * 0.8 * inflate(t.get());
-    return { x2: 262 + 24 * Math.cos(a), y2: 64 + 24 * Math.sin(a) };
+    return { x2: 270 + 24 * Math.cos(a), y2: -4 + 24 * Math.sin(a) };
+  });
+  // Yurak: sikl davomida 3 marta uradi.
+  const heart = useAnimatedProps(() => {
+    const p = (t.get() * 3) % 1;
+    return { d: heartPath(296, BP_WATCH.y - 2, 0.55 + 0.12 * Math.max(0, 1 - p * 4)) };
   });
 
   return (
     <>
-      <ArmBody />
-      <ARect y={98} height={56} rx={5} fill={STRAP} animatedProps={strap} />
-      <ARect y={98} height={56} rx={5} fill={color} animatedProps={tint} />
-      <WatchCase accent={color} />
-
-      {/* Yurak balandligi: qo'l shu chiziqda tursin */}
-      <Line x1={12} y1={WY} x2={308} y2={WY} stroke={color} strokeWidth={1.5} strokeDasharray="5 5" opacity={0.55} />
-      <Path d={heartPath(24, 90, 0.7)} fill={color} />
-      <SvgText x={42} y={94} fontSize={10.5} fill={muted}>
-        yurak balandligi
+      {/* Yurak balandligi: soat shu chiziqda tursin (chiziq odam ortidan, soat markazidan o'tadi) */}
+      <Line
+        x1={12}
+        y1={BP_WATCH.y}
+        x2={282}
+        y2={BP_WATCH.y}
+        stroke={color}
+        strokeWidth={1.5}
+        strokeDasharray="5 5"
+        opacity={0.55}
+      />
+      <APath fill={color} animatedProps={heart} />
+      <SvgText x={310} y={BP_WATCH.y + 22} fontSize={9.5} fill={muted} textAnchor="end">
+        {tr("measure.guide.heartLevel")}
       </SvgText>
 
+      {/* Bosh, bo'yin, gavda */}
+      <Rect x={151} y={10} width={18} height={26} rx={6} fill={SKIN} />
+      <Circle cx={160} cy={-8} r={24} fill={SKIN} />
+      <Path d="M 136 -8 Q 136 -34 160 -34 Q 184 -34 184 -8 Q 174 -22 160 -21 Q 146 -22 136 -8 Z" fill={HAIR} />
+      <Path d="M 118 196 L 112 62 Q 112 36 138 32 L 182 32 Q 208 36 208 62 L 202 196 Z" fill={SHIRT} />
+      <Path d="M 150 32 L 160 46 L 170 32" fill="none" stroke={SLEEVE} strokeWidth={2} strokeLinejoin="round" />
+
+      {/* Erkin qo'l: pastga tushgan */}
+      <Line x1={116} y1={50} x2={106} y2={120} stroke={SLEEVE} strokeWidth={22} strokeLinecap="round" />
+      <Line x1={106} y1={120} x2={101} y2={176} stroke={SKIN} strokeWidth={17} strokeLinecap="round" />
+      <Circle cx={100} cy={184} r={9} fill={SKIN} />
+
+      {/* Soatli qo'l: tirsakdan bukilgan, bilak ko'krak ustida diagonal */}
+      <Line
+        x1={BP_ARM.shoulder[0]}
+        y1={BP_ARM.shoulder[1]}
+        x2={BP_ARM.elbow[0]}
+        y2={BP_ARM.elbow[1]}
+        stroke={SLEEVE}
+        strokeWidth={22}
+        strokeLinecap="round"
+      />
+      <Line
+        x1={BP_ARM.elbow[0]}
+        y1={BP_ARM.elbow[1]}
+        x2={BP_ARM.wrist[0]}
+        y2={BP_ARM.wrist[1]}
+        stroke={SKIN}
+        strokeWidth={17}
+        strokeLinecap="round"
+      />
+      <Circle cx={BP_ARM.hand[0]} cy={BP_ARM.hand[1]} r={9.5} fill={SKIN} />
+
+      {/* Soat va manjet: bilak yo'nalishida burilgan */}
+      <G transform={`translate(${BP_WATCH.x} ${BP_WATCH.y}) rotate(${BP_WATCH.angle})`}>
+        <ARect rx={5} fill={STRAP} animatedProps={cuff} />
+        <ARect rx={5} fill={color} animatedProps={cuffTint} />
+        <Rect x={-10} y={-10} width={20} height={20} rx={5} fill={CASE} />
+        <Rect x={-7} y={-7} width={14} height={14} rx={3} fill={SCREEN} />
+        <Rect x={-4.5} y={-2} width={9} height={2} rx={1} fill={color} opacity={0.9} />
+        <Rect x={-4.5} y={2} width={6} height={2} rx={1} fill={color} opacity={0.5} />
+      </G>
+
       {/* Manometr */}
-      <Path d="M 232 64 A 30 30 0 0 1 292 64" fill="none" stroke={withAlpha(color, 0.3)} strokeWidth={5} strokeLinecap="round" />
-      <ALine x1={262} y1={64} stroke={color} strokeWidth={3} strokeLinecap="round" animatedProps={needle} />
-      <Circle cx={262} cy={64} r={4.5} fill={color} />
-      <SvgText x={262} y={84} fontSize={10} fill={muted} textAnchor="middle">
+      <Path d="M 240 -4 A 30 30 0 0 1 300 -4" fill="none" stroke={withAlpha(color, 0.3)} strokeWidth={5} strokeLinecap="round" />
+      <ALine x1={270} y1={-4} stroke={color} strokeWidth={3} strokeLinecap="round" animatedProps={needle} />
+      <Circle cx={270} cy={-4} r={4.5} fill={color} />
+      <SvgText x={270} y={16} fontSize={10} fill={muted} textAnchor="middle">
         mmHg
       </SvgText>
     </>
@@ -371,7 +439,7 @@ function SugarScene({ t, color }: SceneProps) {
       />
       <ACircle cx={262} cy={62} fill="none" stroke={color} strokeWidth={2.5} animatedProps={ring} />
       <Path d="M 262 40 C 264 48, 276 58, 276 68 A 14 14 0 0 1 248 68 C 248 58, 260 48, 262 40 Z" fill={color} />
-      <Chip x={16} y={16} label="Taxminiy baho" color={color} />
+      <Chip x={16} y={16} color={color} />
     </>
   );
 }
@@ -409,7 +477,7 @@ function BloodScene({ t, color }: SceneProps) {
       {[0, 1, 2, 3, 4].map((i) => (
         <Bar key={i} t={t} color={color} x={232 + i * 13} index={i} />
       ))}
-      <Chip x={16} y={16} label="Taxminiy baho" color={color} />
+      <Chip x={16} y={16} color={color} />
     </>
   );
 }
@@ -507,7 +575,7 @@ function BodyScene({ t, color, muted }: SceneProps) {
       <Circle cx={262} cy={30} r={11} fill="none" stroke={muted} strokeWidth={2} />
       <Rect x={246} y={46} width={32} height={50} rx={12} fill={withAlpha(color, 0.15)} stroke={muted} strokeWidth={2} />
       <ARect x={248} width={28} rx={10} fill={color} opacity={0.75} animatedProps={level} />
-      <Chip x={16} y={16} label="Taxminiy baho" color={color} />
+      <Chip x={16} y={16} color={color} />
     </>
   );
 }
@@ -526,17 +594,17 @@ const SCENES: Record<MetricKey, (props: SceneProps) => ReactElement> = {
 };
 
 // Animatsiya ostidagi qisqa izoh: qo'llanmadagi (Matn tabi) qadamlarga mos.
-const CAPTIONS: Record<MetricKey, string> = {
-  pulse: "Qo'lni stolga qo'ying, yurak balandligida tinch tuting.",
-  oxygen: "Soatni zich taqing va 30 soniya qimirlamang.",
-  pressurePump: "Tirsakni stolga tirang. Soat yurak balandligida bo'lsin.",
-  temperature: "Soat teriga zich tegib tursin. Natijani kuting.",
-  ecg: "Boshqa qo'l barmog'ini elektrodga bosmasdan tekkizing va qimirlamang.",
-  sugar: "Soatni zich taqing. Qiymat taxminiy, tashxis emas.",
-  blood: "Soatni zich taqing. Natija taxminiy, tashxis emas.",
-  hrv: "Tinch o'tiring, qo'l stolda. Bir daqiqa qimirlamang.",
-  stress: "Bir necha daqiqa dam oling, so'ng qo'lni tinch tuting.",
-  bodyComp: "Barmoqni elektrodga tekkizing. Natija taxminiy, tashxis emas.",
+const CAPTIONS: Record<MetricKey, TranslationKey> = {
+  pulse: "measure.guide.caption.pulse",
+  oxygen: "measure.guide.caption.oxygen",
+  pressurePump: "measure.guide.caption.pressurePump",
+  temperature: "measure.guide.caption.temperature",
+  ecg: "measure.guide.caption.ecg",
+  sugar: "measure.guide.caption.sugar",
+  blood: "measure.guide.caption.blood",
+  hrv: "measure.guide.caption.hrv",
+  stress: "measure.guide.caption.stress",
+  bodyComp: "measure.guide.caption.bodyComp",
 };
 
 type Props = { metricKey: MetricKey };
@@ -546,6 +614,7 @@ export function GuideAnimation({ metricKey }: Props) {
   const color = METRIC_COLORS[metricKey];
   const muted = useThemeColor("muted", "#6B7385");
   const reduceMotion = useReducedMotion();
+  const tr = useT(); // `t` bu yerda animatsiya vaqti (shared value)
   const t = useSharedValue(0);
 
   useEffect(() => {
@@ -577,7 +646,7 @@ export function GuideAnimation({ metricKey }: Props) {
       </Svg>
       <View style={{ position: "absolute", left: 16, right: 16, bottom: 16 }}>
         <CusText tone="muted" className="text-center">
-          {CAPTIONS[metricKey]}
+          {tr(CAPTIONS[metricKey])}
         </CusText>
       </View>
     </View>

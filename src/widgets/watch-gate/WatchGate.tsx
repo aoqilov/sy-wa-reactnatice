@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import { WatchConnectScreen } from "@/features/watch";
 import { useWatchConnection } from "@/shared/watch/watch-connection";
@@ -13,6 +13,8 @@ export function WatchGate() {
   const [devSkip, setDevSkip] = useState(false);
 
   if (status === "ready") return null;
+  // Web (Vercel'dagi namoyish): brauzerda soat moduli yo'q, to'siq hech qachon ochilmaydi — ko'rsatilmaydi.
+  if (Platform.OS === "web") return null;
   if (__DEV__ && status === "unavailable" && devSkip) return null;
 
   return (

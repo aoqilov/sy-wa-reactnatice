@@ -2,7 +2,7 @@ iOS rejasi
 
 Maqsad: iOS ham Android kabi ishlasin. iOS native qismi JS'ga Android bilan bir xil funksiya nomlarini va bir xil
 hodisalarni beradi. Shunda Home, Tarix, uyqu, qadamlar va tana tarkibi kodi o'zgarmasdan ikkala platformada ishlaydi.
-Ikkala modulda 61 ta native funksiya bor (VeepooWatchModule.kt va VeepooWatchModule.swift, ro'yxati bir xil).
+Ikkala modulda 66 ta native funksiya bor (VeepooWatchModule.kt va VeepooWatchModule.swift, ro'yxati bir xil).
 Umumiy qarorlar: docs/watch-integration-plan.md, 6- va 7-bosqichlar. Moslik jadvali: docs/ios-mapping.md.
 
 Holat (2026-11-17): 0-7 bosqichlar yozildi, HECH BIRI SINALMAGAN va kompilyatsiya qilinmagan (Mac va iPhone yo'q).
@@ -91,6 +91,9 @@ imzo); TestFlight va App Store uchun Apple Developer akkaunti.
 3. Ulanish: "[device] ..." qatori (bayroqlar), keyin har bo'lim: o'lchovlar, Tarix sinxroni, uyqu, Rejam, siferblat.
 4. Har xatoda: konsol -> Ulashish -> matnni yuborish.
 Birinchi sinovda alohida tekshiriladiganlar: docs/ios-mapping.md, 4-bo'lim va koddagi `[?]` izohlari.
+
+2026-11-20 holati: ilova iPhone'da ishga tushdi. Qadamlar, uyqu va doira animatsiyasi muammolari hamda yangi
+UI'lar tekshiruvi: docs/ios-fix-plan.md (vazifalar ro'yxati bilan).
 
 
 Cheklovlar

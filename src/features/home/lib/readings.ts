@@ -1,8 +1,11 @@
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { currentT } from "@/shared/i18n/use-t";
 import type { BloodParts, BodyParts, RawReading } from "@/shared/watch/measure";
 import { getJSON, setJSON } from "@/shared/storage/storage";
 
 import type { Metric, MetricKey, MetricStatus } from "../api/get-metrics";
 import { bloodRows, bloodSummary } from "./blood";
+import { localizeLabel, STORED } from "./labels";
 
 // Soatdan olingan haqiqiy o'lchovlar: telefon xotirasida saqlanadi (ilova yopilib ochilsa ham qoladi).
 // Bu faqat ma'lumot, tibbiy tashxis emas: holat yorlig'i umumiy me'yorlar bo'yicha (normalRange bilan mos).
@@ -49,70 +52,76 @@ export function subscribeReadings(listener: () => void): () => void {
 
 export async function appendReading(next: StoredReading): Promise<void> {
   await saveReadings(prependReading(await loadReadings(), next));
+  notifyReadings();
+}
+
+/** Xotiradagi ro'yxat o'zgardi: ochiq ekranlar (Home kartalari, o'lchov sahifasi) qayta o'qiydi. */
+export function notifyReadings() {
   listeners.forEach((l) => l());
 }
 
 // ---- Holatni baholash ----
 
-type Grade = { status: MetricStatus; label: string };
-const NORMAL: Grade = { status: "normal", label: "Normal" };
+// `label` — tarjima kaliti; saqlashda o'zbekcha matnga aylanadi (labels.ts).
+type Grade = { status: MetricStatus; label: TranslationKey };
+const NORMAL: Grade = { status: "normal", label: "grade.normal" };
 
 function gradePulse(v: number): Grade {
-  if (v < 40) return { status: "danger", label: "Juda past" };
-  if (v < 60) return { status: "warning", label: "Past" };
+  if (v < 40) return { status: "danger", label: "grade.veryLow" };
+  if (v < 60) return { status: "warning", label: "grade.low" };
   if (v <= 100) return NORMAL;
-  if (v <= 120) return { status: "warning", label: "Biroz yuqori" };
-  return { status: "danger", label: "Yuqori" };
+  if (v <= 120) return { status: "warning", label: "grade.slightlyHigh" };
+  return { status: "danger", label: "grade.high" };
 }
 
 function gradeOxygen(v: number): Grade {
   if (v >= 95) return NORMAL;
-  if (v >= 90) return { status: "warning", label: "Past" };
-  return { status: "danger", label: "Juda past" };
+  if (v >= 90) return { status: "warning", label: "grade.low" };
+  return { status: "danger", label: "grade.veryLow" };
 }
 
 function gradeTemperature(v: number): Grade {
-  if (v < 35.5) return { status: "danger", label: "Juda past" };
-  if (v < 36.1) return { status: "warning", label: "Past" };
+  if (v < 35.5) return { status: "danger", label: "grade.veryLow" };
+  if (v < 36.1) return { status: "warning", label: "grade.low" };
   if (v <= 37.2) return NORMAL;
-  if (v <= 38) return { status: "warning", label: "Biroz yuqori" };
-  return { status: "danger", label: "Yuqori" };
+  if (v <= 38) return { status: "warning", label: "grade.slightlyHigh" };
+  return { status: "danger", label: "grade.high" };
 }
 
 // Shakar har qanday vaqtda o'lchanadi (ovqatdan keyin ham), shuning uchun normal chegara 3.9–7.8 mmol/l
 // (och qoringa 3.9–5.6, ovqatdan 2 soat keyin < 7.8). Soat qiymati optik, taxminiy.
 function gradeSugar(v: number): Grade {
-  if (v < 3.0) return { status: "danger", label: "Juda past" };
-  if (v < 3.9) return { status: "warning", label: "Past" };
+  if (v < 3.0) return { status: "danger", label: "grade.veryLow" };
+  if (v < 3.9) return { status: "warning", label: "grade.low" };
   if (v <= 7.8) return NORMAL;
-  if (v <= 11.0) return { status: "warning", label: "Biroz yuqori" };
-  return { status: "danger", label: "Yuqori" };
+  if (v <= 11.0) return { status: "warning", label: "grade.slightlyHigh" };
+  return { status: "danger", label: "grade.high" };
 }
 
 // HRV: yuqori bo'lsa yaxshi; juda past qiymat charchoq yoki stress belgisi bo'lishi mumkin. Me'yor yoshga bog'liq,
 // shuning uchun faqat aniq past qiymat belgilanadi.
 function gradeHrv(v: number): Grade {
-  return v < 20 ? { status: "warning", label: "Past" } : NORMAL;
+  return v < 20 ? { status: "warning", label: "grade.low" } : NORMAL;
 }
 
 // Stress indeksi 0..100 (soatning o'z shkalasi).
 function gradeStress(v: number): Grade {
-  if (v <= 25) return { status: "normal", label: "Bo'shashgan" };
+  if (v <= 25) return { status: "normal", label: "grade.relaxed" };
   if (v <= 50) return NORMAL;
-  if (v <= 75) return { status: "warning", label: "O'rtacha" };
-  return { status: "danger", label: "Yuqori" };
+  if (v <= 75) return { status: "warning", label: "grade.medium" };
+  return { status: "danger", label: "grade.high" };
 }
 
 // Tana tarkibi: SDK me'yor bermaydi, qiymat taxminiy: holat "normal", yorliqda "taxminiy".
-const ESTIMATE: Grade = { status: "normal", label: "Taxminiy" };
+const ESTIMATE: Grade = { status: "normal", label: "grade.estimate" };
 
-const SUGAR_RISK: Record<string, string> = { LOW: "soat: past xavf", MIDDLE: "soat: o'rta xavf", HIGH: "soat: yuqori xavf" };
+const SUGAR_RISK: Record<string, TranslationKey> = { LOW: "risk.LOW", MIDDLE: "risk.MIDDLE", HIGH: "risk.HIGH" };
 
 function gradePressure(sys: number, dia: number): Grade {
-  if (sys >= 140 || dia >= 90) return { status: "danger", label: "Yuqori" };
-  if (sys < 80 || dia < 50) return { status: "danger", label: "Juda past" };
-  if (sys < 90 || dia < 60) return { status: "warning", label: "Past" };
-  if (sys >= 120 || dia >= 80) return { status: "warning", label: "Biroz yuqori" };
+  if (sys >= 140 || dia >= 90) return { status: "danger", label: "grade.high" };
+  if (sys < 80 || dia < 50) return { status: "danger", label: "grade.veryLow" };
+  if (sys < 90 || dia < 60) return { status: "warning", label: "grade.low" };
+  if (sys >= 120 || dia >= 80) return { status: "warning", label: "grade.slightlyHigh" };
   return NORMAL;
 }
 
@@ -150,45 +159,49 @@ export function toStoredReading(raw: RawReading, at = Date.now()): StoredReading
   switch (raw.key) {
     case "pulse": {
       const g = gradePulse(raw.value);
-      return { key: raw.key, value: String(raw.value), status: g.status, statusLabel: g.label, at };
+      return { key: raw.key, value: String(raw.value), status: g.status, statusLabel: STORED(g.label), at };
     }
     case "oxygen": {
       const g = gradeOxygen(raw.value);
-      return { key: raw.key, value: String(raw.value), status: g.status, statusLabel: g.label, at };
+      return { key: raw.key, value: String(raw.value), status: g.status, statusLabel: STORED(g.label), at };
     }
     case "temperature": {
       const g = gradeTemperature(raw.value);
-      return { key: raw.key, value: raw.value.toFixed(1), status: g.status, statusLabel: g.label, at };
+      return { key: raw.key, value: raw.value.toFixed(1), status: g.status, statusLabel: STORED(g.label), at };
     }
     case "sugar": {
       const g = gradeSugar(raw.value);
-      const extras = [raw.risk && SUGAR_RISK[raw.risk], "taxminiy"].filter(Boolean);
-      return { key: raw.key, value: raw.value.toFixed(1), status: g.status, statusLabel: [g.label, ...extras].join(" · "), at };
+      const risk = raw.risk ? SUGAR_RISK[raw.risk] : undefined;
+      const extras = [risk && STORED(risk), STORED("grade.estimateLower")].filter(Boolean);
+      return { key: raw.key, value: raw.value.toFixed(1), status: g.status, statusLabel: [STORED(g.label), ...extras].join(" · "), at };
     }
     case "blood": {
-      const s = bloodSummary(raw.parts);
-      return { key: raw.key, value: s.value, status: s.status, statusLabel: `${s.label} · taxminiy`, at, blood: raw.parts };
+      const s = bloodSummary(raw.parts, STORED);
+      return { key: raw.key, value: s.value, status: s.status, statusLabel: `${s.label} · ${STORED("grade.estimateLower")}`, at, blood: raw.parts };
     }
     case "pressurePump": {
       const g = gradePressure(raw.sys, raw.dia);
-      return { key: raw.key, value: `${raw.sys}/${raw.dia}`, status: g.status, statusLabel: g.label, at };
+      return { key: raw.key, value: `${raw.sys}/${raw.dia}`, status: g.status, statusLabel: STORED(g.label), at };
     }
     case "hrv": {
       const g = gradeHrv(raw.value);
-      return { key: raw.key, value: String(Math.round(raw.value)), status: g.status, statusLabel: g.label, at };
+      return { key: raw.key, value: String(Math.round(raw.value)), status: g.status, statusLabel: STORED(g.label), at };
     }
     case "stress": {
       const g = gradeStress(raw.value);
-      return { key: raw.key, value: String(Math.round(raw.value)), status: g.status, statusLabel: g.label, at };
+      return { key: raw.key, value: String(Math.round(raw.value)), status: g.status, statusLabel: STORED(g.label), at };
     }
     case "bodyComp": {
       const b = raw.body;
-      const extras = [b.muscleKg !== undefined && `mushak ${b.muscleKg} kg`, b.waterPct !== undefined && `suv ${b.waterPct} %`];
+      const extras = [
+        b.muscleKg !== undefined && STORED("label.muscle", { v: b.muscleKg }),
+        b.waterPct !== undefined && STORED("label.water", { v: b.waterPct }),
+      ];
       return {
         key: raw.key,
         value: b.fatPct.toFixed(1),
         status: ESTIMATE.status,
-        statusLabel: [`BMI ${b.bmi}`, ...extras.filter(Boolean), "taxminiy"].join(" · "),
+        statusLabel: [`BMI ${b.bmi}`, ...extras.filter(Boolean), STORED("grade.estimateLower")].join(" · "),
         at,
         body: b,
       };
@@ -198,7 +211,7 @@ export function toStoredReading(raw: RawReading, at = Date.now()): StoredReading
       // holat faqat puls bo'yicha; soat bergan HRV va QTc yorliqqa qo'shiladi.
       const g = gradePulse(raw.value);
       const extras = [raw.hrv !== undefined && `HRV ${raw.hrv} ms`, raw.qtc !== undefined && `QTc ${raw.qtc} ms`].filter(Boolean);
-      return { key: raw.key, value: String(raw.value), status: g.status, statusLabel: [g.label, ...extras].join(" · "), at };
+      return { key: raw.key, value: String(raw.value), status: g.status, statusLabel: [STORED(g.label), ...extras].join(" · "), at };
     }
   }
 }
@@ -212,10 +225,10 @@ const sameDay = (a: Date, b: Date) =>
 
 export function relativeTime(at: number, now = Date.now()): string {
   const minutes = Math.floor((now - at) / 60_000);
-  if (minutes < 1) return "Hozirgina";
-  if (minutes < 60) return `${minutes} daqiqa oldin`;
+  if (minutes < 1) return currentT("time.justNow");
+  if (minutes < 60) return currentT("time.minAgo", { n: minutes });
   const d = new Date(at);
-  if (sameDay(d, new Date(now))) return `${Math.floor(minutes / 60)} soat oldin`;
+  if (sameDay(d, new Date(now))) return currentT("time.hourAgo", { n: Math.floor(minutes / 60) });
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${hhmm(d)}`;
 }
 
@@ -248,10 +261,10 @@ export function applyReadings(metric: Metric, all: StoredReading[], now = Date.n
     ...metric,
     value: last.value,
     status: last.status,
-    statusLabel: last.statusLabel,
+    statusLabel: localizeLabel(last.statusLabel, currentT),
     updatedAt: relativeTime(last.at, now),
     summary: summarize(metric.key, today),
-    blood: last.blood ? bloodRows(last.blood) : undefined,
+    blood: last.blood ? bloodRows(last.blood, currentT) : undefined,
     history: mine.slice(0, HISTORY_SHOWN).map((r) => {
       const d = new Date(r.at);
       return { time: sameDay(d, new Date(now)) ? hhmm(d) : `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${hhmm(d)}`, value: r.value };

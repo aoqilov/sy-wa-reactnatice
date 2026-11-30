@@ -13,6 +13,11 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
   /** `confirmOnWatch`: true — qo'lda ulash (soat ekranida tasdiq), false — avto-qayta ulash. */
   connect(id: string, confirmOnWatch: boolean): void;
   disconnect(): void;
+  /**
+   * Telefonga ulangan hamma soatlarni uzadi (Android: o'z ulanishimiz va tizimdagi BLE aloqalari; iOS: faqat o'zimiznikini).
+   * ~4 s dan keyin "event" {type: "disconnectAll", found, left: string[]} — hali ulangan qolganlar.
+   */
+  disconnectAll(): void;
 
   readBattery(): void;
   startHeart(): void;

@@ -4,15 +4,17 @@ import { View } from "react-native";
 import { CusBadge, CusCard, CusText } from "@/components/ui";
 import type { MetricStatus } from "@/features/home/api/get-metrics";
 import { METRIC_COLORS, withAlpha } from "@/features/home/constants/metric-colors";
+import type { TranslationKey } from "@/shared/i18n/translations";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { Summary } from "../lib/summarize";
 import { MiniBars } from "./mini-bars";
 
-export const STATUS: Record<MetricStatus, { label: string; tone: "success" | "warning" | "danger" }> = {
-  normal: { label: "Normal", tone: "success" },
-  warning: { label: "Diqqat", tone: "warning" },
-  danger: { label: "Xavfli", tone: "danger" },
+export const STATUS: Record<MetricStatus, { label: TranslationKey; tone: "success" | "warning" | "danger" }> = {
+  normal: { label: "status.normal", tone: "success" },
+  warning: { label: "status.warning", tone: "warning" },
+  danger: { label: "status.danger", tone: "danger" },
 };
 
 type Props = {
@@ -26,6 +28,7 @@ export function HistoryCard({ summary: s, highlighted = false, onPress }: Props)
   const color = METRIC_COLORS[s.meta.key]; // Home kartasidagi shu o'lchov rangi
   const muted = useThemeColor("muted", "#6B7385");
   const empty = s.count === 0;
+  const t = useT();
 
   return (
     <CusCard
@@ -39,11 +42,11 @@ export function HistoryCard({ summary: s, highlighted = false, onPress }: Props)
         <CusText variant="heading" className="flex-1" numberOfLines={1}>
           {s.meta.title}
         </CusText>
-        {s.status ? <CusBadge label={STATUS[s.status].label} tone={STATUS[s.status].tone} /> : null}
+        {s.status ? <CusBadge label={t(STATUS[s.status].label)} tone={STATUS[s.status].tone} /> : null}
       </View>
 
       {empty ? (
-        <CusText tone="muted">Bu davrda o&apos;lchov yo&apos;q</CusText>
+        <CusText tone="muted">{t("history.empty")}</CusText>
       ) : (
         <>
           <View className="flex-row items-end justify-between gap-3">
@@ -67,7 +70,7 @@ export function HistoryCard({ summary: s, highlighted = false, onPress }: Props)
 
           <View className="flex-row items-center justify-between">
             <CusText variant="caption" tone="muted">
-              {s.count} ta o&apos;lchov
+              {t("history.count", { n: s.count })}
             </CusText>
             <Octicons name="chevron-right" size={16} color={muted} />
           </View>

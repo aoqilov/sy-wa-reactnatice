@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { CusBottomSheet, CusButton, CusChip, CusSwitch, CusText } from "@/components/ui";
+import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { type EditTarget, HEALTH_LABEL } from "../components/watch-reminders-section";
@@ -17,28 +18,31 @@ type Props = {
   visible: boolean;
   saving: boolean;
   onClose: () => void;
-  onSave: (t: EditTarget) => Promise<boolean>;
+  onSave: (target: EditTarget) => Promise<boolean>;
 };
 
 // Soatdagi bitta eslatmani tahrirlash: yoqish/o'chirish, vaqt oralig'i va necha daqiqada bir (puls ogohlantirishida —
 // past va yuqori chegara). "Saqlash" soatga yozadi; saqlanmasa oyna ochiq qoladi.
 export function WatchReminderSheet({ target, visible, saving, onClose, onSave }: Props) {
+  const t = useT();
   const [draft, setDraft] = useState<EditTarget | null>(target);
   if (!draft) return null;
 
   const title =
-    draft.kind === "heart" ? "Puls ogohlantirishi" : draft.kind === "longSeat" ? HEALTH_LABEL.SEDENTARY : HEALTH_LABEL[draft.value.type];
+    draft.kind === "heart"
+      ? t("wrem.heart")
+      : t(draft.kind === "longSeat" ? HEALTH_LABEL.SEDENTARY : HEALTH_LABEL[draft.value.type]);
   const on = draft.value.on;
   const setOn = (v: boolean) => setDraft({ ...draft, value: { ...draft.value, on: v } } as EditTarget);
 
   return (
     <CusBottomSheet visible={visible} onClose={onClose} initialSnap="full" title={title}>
-      <CusSwitch label="Yoqilgan" value={on} onValueChange={setOn} />
+      <CusSwitch label={t("wrem.sheet.enabled")} value={on} onValueChange={setOn} />
 
       {draft.kind === "heart" ? (
         <>
           <Stepper
-            label="Past chegara (zarb/daq)"
+            label={t("wrem.sheet.low")}
             value={draft.value.low}
             step={5}
             min={30}
@@ -47,7 +51,7 @@ export function WatchReminderSheet({ target, visible, saving, onClose, onSave }:
             onChange={(low) => setDraft({ kind: "heart", value: { ...draft.value, low } })}
           />
           <Stepper
-            label="Yuqori chegara (zarb/daq)"
+            label={t("wrem.sheet.high")}
             value={draft.value.high}
             step={5}
             min={Math.max(80, draft.value.low + 10)}
@@ -56,20 +60,20 @@ export function WatchReminderSheet({ target, visible, saving, onClose, onSave }:
             onChange={(high) => setDraft({ kind: "heart", value: { ...draft.value, high } })}
           />
           <CusText variant="caption" tone="muted">
-            Puls shu chegaralardan chiqsa, soat tebranib ogohlantiradi.
+            {t("wrem.sheet.heartNote")}
           </CusText>
         </>
       ) : (
         <>
           <View className="gap-2">
-            <CusText variant="heading">{draft.kind === "longSeat" ? "Necha daqiqa harakatsizlikdan keyin?" : "Necha daqiqada bir?"}</CusText>
+            <CusText variant="heading">{draft.kind === "longSeat" ? t("wrem.sheet.afterIdle") : t("wrem.sheet.every")}</CusText>
             <View className="flex-row flex-wrap gap-2">
               {INTERVALS.map((m) => {
                 const current = draft.kind === "longSeat" ? draft.value.threshold : draft.value.interval;
                 return (
                   <CusChip
                     key={m}
-                    label={`${m} daqiqa`}
+                    label={t("schedule.minutes", { n: m })}
                     selected={current === m}
                     onPress={() =>
                       setDraft(
@@ -84,7 +88,7 @@ export function WatchReminderSheet({ target, visible, saving, onClose, onSave }:
             </View>
           </View>
           <Stepper
-            label="Boshlanishi"
+            label={t("plan.sheet.start")}
             value={draft.value.start}
             step={TIME_STEP}
             min={0}
@@ -93,7 +97,7 @@ export function WatchReminderSheet({ target, visible, saving, onClose, onSave }:
             onChange={(start) => setDraft({ ...draft, value: { ...draft.value, start } } as EditTarget)}
           />
           <Stepper
-            label="Tugashi"
+            label={t("plan.sheet.end")}
             value={draft.value.end}
             step={TIME_STEP}
             min={draft.value.start + TIME_STEP}
@@ -102,13 +106,13 @@ export function WatchReminderSheet({ target, visible, saving, onClose, onSave }:
             onChange={(end) => setDraft({ ...draft, value: { ...draft.value, end } } as EditTarget)}
           />
           <CusText variant="caption" tone="muted">
-            Soat faqat shu vaqt oralig&apos;ida eslatadi.
+            {t("wrem.sheet.windowNote")}
           </CusText>
         </>
       )}
 
       <CusButton
-        title="Soatga saqlash"
+        title={t("wrem.sheet.save")}
         loading={saving}
         onPress={async () => {
           if (await onSave(draft)) onClose();
@@ -137,13 +141,14 @@ function Stepper({
 }) {
   const primary = useThemeColor("primary", "#1E6FEB");
   const border = useThemeColor("border", "#E5E8EE");
+  const t = useT();
   const btn = (dir: 1 | -1) => {
     const next = Math.max(min, Math.min(max, value + dir * step));
     const enabled = next !== value;
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${dir > 0 ? "oshirish" : "kamaytirish"}`}
+        accessibilityLabel={t(dir > 0 ? "wrem.sheet.inc" : "wrem.sheet.dec", { v: label })}
         disabled={!enabled}
         onPress={() => onChange(next)}
         className="h-11 w-11 items-center justify-center rounded-full border border-border bg-surface active:bg-primary-soft"

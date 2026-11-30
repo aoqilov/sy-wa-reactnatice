@@ -207,30 +207,33 @@ function Diagnostics({
   testFirmware: string | null;
   protocols: string;
 }) {
+  const t = useT();
   const dash = (v: string | null | undefined) => (v ? v : "—");
+  const yesNo = (v: boolean) => t(v ? "dials.tech.yes" : "dials.tech.no");
+  const count = (n: number | undefined) => (n === undefined ? "—" : t("dials.tech.count", { n }));
   const rows: [string, string][] = info
     ? [
-        ["Chip platformasi", info.jl ? "Jieli" : "Oddiy"],
-        ["Do'kon qo'llanadi", info.serverUi ? "Ha" : "Yo'q"],
-        ["Uzatish turi (bigTranType)", String(info.bigTranType)],
-        ["Server siferblatlari soni", String(info.serverCount)],
-        ["Ekran uslubi", info.screenStyle ? "Ha" : "Yo'q"],
-        ["Ilova", `${info.appPackage} ${info.appVersion}`],
+        [t("dials.tech.chip"), info.jl ? "Jieli" : t("dials.tech.chipPlain")],
+        [t("dials.tech.store"), yesNo(info.serverUi)],
+        [t("dials.tech.tranType"), String(info.bigTranType)],
+        [t("dials.tech.serverCount"), String(info.serverCount)],
+        [t("dials.tech.screenStyle"), yesNo(info.screenStyle)],
+        [t("dials.tech.app"), `${info.appPackage} ${info.appVersion}`],
       ]
-    : [["Soat ma'lumoti", "o'qilmadi"]];
+    : [[t("dials.tech.watchInfo"), t("dials.tech.notRead")]];
   rows.push(
-    ["Firmware versiyasi", dash(firmware)],
-    ["Test versiyasi (serverga)", dash(testFirmware)],
-    ["Soat fayl turi (binDataType)", dash(market?.binDataType)],
-    ["Soat ekran shakli", dash(market?.shape)],
-    ["Siferblatlar binProtocol", dash(protocols)],
-    ["Hozirgi siferblat CRC", crc !== null ? String(crc) : "—"],
-    ["Ro'yxatda", market ? `${market.count} ta` : "—"],
-    ["Server mos emas degan", market ? `${market.hidden} ta` : "—"],
-    ["Soat rad etgan", market ? `${market.rejected} ta` : "—"],
+    [t("dials.tech.firmware"), dash(firmware)],
+    [t("dials.tech.testFirmware"), dash(testFirmware)],
+    [t("dials.tech.binType"), dash(market?.binDataType)],
+    [t("dials.tech.shape"), dash(market?.shape)],
+    [t("dials.tech.protocols"), dash(protocols)],
+    [t("dials.tech.crc"), crc !== null ? String(crc) : "—"],
+    [t("dials.tech.listed"), count(market?.count)],
+    [t("dials.tech.hidden"), count(market?.hidden)],
+    [t("dials.tech.rejected"), count(market?.rejected)],
   );
   return (
-    <CusAccordion title="Texnik ma'lumot" icon="tools">
+    <CusAccordion title={t("dials.tech.title")} icon="tools">
       {rows.map(([label, value]) => (
         <View key={label} className="flex-row justify-between gap-3 py-1.5">
           <CusText variant="caption" tone="muted" className="shrink">

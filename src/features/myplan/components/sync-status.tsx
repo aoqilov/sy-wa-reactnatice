@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { CusCard, CusText } from "@/components/ui";
+import { useT } from "@/shared/i18n/use-t";
 
 type Props = {
   connected: boolean;
@@ -13,16 +14,17 @@ type Props = {
 
 // Tepadagi holat paneli: soat bilan sinxronmi yoki yuborilmagan o'zgarish bormi; "Qayta o'qish".
 export function SyncStatus({ connected, reading, loaded, changes, activeCount, onRefresh }: Props) {
+  const t = useT();
   const synced = loaded && changes === 0;
   const title = !connected
-    ? "Soat ulanmagan"
+    ? t("plan.sync.notConnected")
     : reading
-      ? "Soatdan o'qilmoqda…"
+      ? t("plan.sync.reading")
       : !loaded
-        ? "Jadval hali o'qilmagan"
+        ? t("plan.sync.notLoaded")
         : synced
-          ? "Soat bilan sinxron"
-          : `${changes} ta o'zgarish soatga yuborilmagan`;
+          ? t("plan.sync.synced")
+          : t("plan.sync.pending", { n: changes });
 
   return (
     <CusCard className="flex-row items-center gap-3 py-3">
@@ -34,13 +36,13 @@ export function SyncStatus({ connected, reading, loaded, changes, activeCount, o
       <View className="flex-1">
         <CusText className="font-semibold">{title}</CusText>
         <CusText variant="caption" tone="muted">
-          {activeCount} ta reja faol
+          {t("plan.sync.active", { n: activeCount })}
         </CusText>
       </View>
       {connected && !reading ? (
         <Pressable accessibilityRole="button" onPress={onRefresh} hitSlop={8}>
           <CusText variant="caption" tone="primary" className="font-semibold">
-            Qayta o&apos;qish
+            {t("common.reread")}
           </CusText>
         </Pressable>
       ) : null}

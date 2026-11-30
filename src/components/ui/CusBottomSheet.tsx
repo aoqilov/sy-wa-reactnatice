@@ -14,6 +14,8 @@ import { CusButton } from "./CusButton";
 import { CusScrollView } from "./CusScrollView";
 import { CusText } from "./CusText";
 
+import { useT } from "@/shared/i18n/use-t";
+
 type Snap = "half" | "full";
 
 type Props = {
@@ -22,6 +24,8 @@ type Props = {
   title?: string;
   initialSnap?: Snap; // qaysi pog'onada ochilishi: "half" (0.5, standart) yoki "full" (1)
   closeButton?: boolean; // pastda qotib turuvchi "Yopish" tugmasi (scroll bo'lmaydi); ma'lumot oynalari uchun
+  /** Pastda qotib turuvchi o'z tugmalari ("Ha" / "Yo'q" kabi). Berilsa, `closeButton` o'rniga chiqadi. */
+  footer?: ReactNode;
   children: ReactNode;
 };
 
@@ -34,7 +38,16 @@ const OFFSCREEN = 1200; // sheet ekrandan tashqarida turgan holati
 // - Doim 0.5 da ochiladi (ma'lumot ko'p bo'lsa ichida scroll bo'ladi).
 // - Tayoqchani tepaga tortsangiz 1 ga kengayadi. Pastga tortsangiz (0.5 da ham, 1 da ham) yopiladi.
 // Ochilish/yopilish animatsiyasini Modal emas, o'zimiz boshqaramiz.
-export function CusBottomSheet({ visible, onClose, title, initialSnap = "half", closeButton = false, children }: Props) {
+export function CusBottomSheet({
+  visible,
+  onClose,
+  title,
+  initialSnap = "half",
+  closeButton = false,
+  footer,
+  children,
+}: Props) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
 
@@ -118,38 +131,42 @@ export function CusBottomSheet({ visible, onClose, title, initialSnap = "half", 
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <View style={styles.overlay}>
           <Animated.View style={[styles.backdrop, { opacity: progress }]}>
-            <Pressable accessibilityLabel="Yopish" style={StyleSheet.absoluteFill} onPress={onClose} />
+            <Pressable accessibilityLabel={t("common.close")} style={StyleSheet.absoluteFill} onPress={onClose} />
           </Animated.View>
 
-          {/* Tashqi qatlam: faqat siljish (native animatsiya). Balandlik ichki qatlamda (JS animatsiya). */}
-          <Animated.View className="overflow-hidden bg-surface" style={[styles.sheet, { transform: [{ translateY }] }]}>
+          {/* Tashqi qatlam: faqat siljish (native animatsiya). Balandlik ichki qatlamda (JS animatsiya).
+              Fon ichidagi oddiy View'da: RN `Animated.View` da NativeWind `className` qo'llanmaydi (fon shaffof qolib,
+              sahifa ostidan ko'rinardi), JS rang (useThemeColor) esa web'da qorong'i mavzuni bilmaydi. */}
+          <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
             <Animated.View style={{ height: heightAnim }}>
-              {/* Shu qism tortiladi: tayoqcha va sarlavha */}
-              <View
-                {...panResponder.panHandlers}
-                className="items-center gap-3 px-4 pb-2 pt-3"
-              >
-                <View className="h-1.5 w-10 rounded-full bg-border" />
-                {title ? <CusText variant="heading">{title}</CusText> : null}
-              </View>
-
-              <CusScrollView
-                style={styles.scroll}
-                contentContainerClassName="gap-4 p-4"
-                bounces={false}
-              >
-                {children}
-              </CusScrollView>
-
-              {/* Qotib turuvchi pastki panel: mazmun scroll bo'lsa ham tugma doim ko'rinadi */}
-              {closeButton ? (
-                <View className="border-t border-border bg-surface px-4 pt-3">
-                  <CusButton title="Yopish" onPress={onClose} />
+              <View className="flex-1 bg-surface">
+                {/* Shu qism tortiladi: tayoqcha va sarlavha */}
+                <View
+                  {...panResponder.panHandlers}
+                  className="items-center gap-3 px-4 pb-2 pt-3"
+                >
+                  <View className="h-1.5 w-10 rounded-full bg-border" />
+                  {title ? <CusText variant="heading">{title}</CusText> : null}
                 </View>
-              ) : null}
 
-              {/* Pastki safe-area (navigatsiya paneli / jest chizig'i): tugma va mazmun uning ustida turadi */}
-              <BottomInset />
+                <CusScrollView
+                  style={styles.scroll}
+                  contentContainerClassName="gap-4 p-4"
+                  bounces={false}
+                >
+                  {children}
+                </CusScrollView>
+
+                {/* Qotib turuvchi pastki panel: mazmun scroll bo'lsa ham tugma(lar) doim ko'rinadi */}
+                {footer || closeButton ? (
+                  <View className="gap-3 border-t border-border bg-surface px-4 pt-3">
+                    {footer ?? <CusButton title={t("common.close")} onPress={onClose} />}
+                  </View>
+                ) : null}
+
+                {/* Pastki safe-area (navigatsiya paneli / jest chizig'i): tugma va mazmun uning ustida turadi */}
+                <BottomInset />
+              </View>
             </Animated.View>
           </Animated.View>
         </View>
@@ -168,6 +185,6 @@ function BottomInset() {
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.4)" },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: "hidden" },
   scroll: { flex: 1 },
 });

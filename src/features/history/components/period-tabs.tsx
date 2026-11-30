@@ -1,6 +1,7 @@
 import { Pressable, View } from "react-native";
 
 import { CusText } from "@/components/ui";
+import { useT } from "@/shared/i18n/use-t";
 
 import { Period, PERIODS } from "../lib/summarize";
 
@@ -11,6 +12,7 @@ type Props = {
 
 // Davr tanlash: Bugun | Kecha | 3 kun | 7 kun | 15 kun. Hammasi bir qatorga teng kenglikda sig'adi.
 export function PeriodTabs({ value, onChange }: Props) {
+  const t = useT();
   return (
     <View className="flex-row border-b border-border bg-surface px-2">
       {PERIODS.map((p) => {
@@ -31,7 +33,7 @@ export function PeriodTabs({ value, onChange }: Props) {
               className={active ? "font-bold" : "font-medium"}
               numberOfLines={1}
             >
-              {p.label}
+              {p.label(t)}
             </CusText>
           </Pressable>
         );
