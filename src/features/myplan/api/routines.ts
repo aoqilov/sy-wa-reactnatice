@@ -1,9 +1,14 @@
+import { Platform } from "react-native";
+
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import { getJSON, setJSON } from "@/shared/storage/storage";
+
+import watchModule from "../../../../modules/veepoo-watch";
 
 // "Rutinalar" = ilova soatdan muntazam o'lchashni so'raydi (rutina: o'lchov + interval). S105/E500 intervalni soatning
 // o'ziga yozishni qo'llamaydi (SDK `isSupportAutoMeasure` = false), shuning uchun jadvalni telefon yuritadi:
 // `lib/routine-runner.ts` belgilangan vaqtda o'lchovni boshlaydi va natijani saqlaydi. Rutinalar telefonda saqlanadi.
+// Android'da ro'yxat native'ga ham yuboriladi: u keyingi vaqtga budilnik qo'yadi, ilova yopiq bo'lsa ham o'lchov bo'ladi.
 
 export type Routine = {
   key: MetricKey;
@@ -67,6 +72,7 @@ export async function loadRoutines(): Promise<void> {
   routines = saved.filter(isRoutine);
   loaded = true;
   emit();
+  syncNative(routines);
 }
 
 function commit(next: Routine[]) {
@@ -74,6 +80,17 @@ function commit(next: Routine[]) {
   loaded = true;
   emit();
   setJSON(STORAGE_KEY, next).catch(() => {}); // saqlanmasa ham ro'yxat ishlashda davom etadi
+  syncNative(next);
+}
+
+/** Android: jadval native budilnikka (RoutineScheduler.kt). Eski build'da funksiya yo'q — rutinalar faqat ilova ochiqda. */
+function syncNative(list: Routine[]) {
+  if (Platform.OS !== "android" || typeof watchModule?.setRoutineSchedule !== "function") return;
+  try {
+    watchModule.setRoutineSchedule(list.map(({ key, intervalMin, enabled }) => ({ key, intervalMin, enabled })));
+  } catch {
+    // Native xato: ilova ochiq paytdagi ishga tushirgich baribir ishlaydi.
+  }
 }
 
 /** Yangi rutina qo'shadi yoki shu o'lchovning mavjudini almashtiradi (har o'lchovga bitta rutina). */

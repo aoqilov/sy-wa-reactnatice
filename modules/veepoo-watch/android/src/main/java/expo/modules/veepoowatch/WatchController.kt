@@ -160,12 +160,19 @@ import java.util.concurrent.Executors
  * SDK buyruqlarni parallel bajarmaydi (hujjatda ogohlantirilgan). 1-bosqichda buyruqlar qo'lda,
  * birin-ketin yuboriladi; buyruqlar navbati 2-bosqichda qo'shiladi (docs/watch-integration-plan.md).
  */
-class WatchController(
-  context: Context,
-  private val emitEvent: (String, Map<String, Any?>) -> Unit,
-) {
+class WatchController private constructor(context: Context) {
   private val appContext: Context = context.applicationContext
   private val manager: VPOperateManager
+
+  /**
+   * Hodisalarni JS'ga yetkazuvchi (Expo moduli ulaydi). Controller butun jarayon uchun bitta ([shared]): ilova
+   * keshdan o'chirilsa yoki JS qayta yuklansa ham ulanish shu yerda qoladi, faqat sink almashadi (yoki null bo'ladi).
+   */
+  @Volatile var sink: ((String, Map<String, Any?>) -> Unit)? = null
+
+  private fun emitEvent(name: String, body: Map<String, Any?>) {
+    sink?.invoke(name, body)
+  }
 
   @Volatile private var currentId: String? = null
   @Volatile private var ready = false
@@ -188,13 +195,29 @@ class WatchController(
   @Volatile private var lastReason: String? = null
   @Volatile private var scanning = false
 
+  // ---- Fonda ulanib turish ("AirPods kabi", docs/watch-integration-plan.md 7.6) ----
+  // Soat bir marta ulangach uning manzili saqlanadi ([KEY_KEEP_ID]) va foydalanuvchi o'zi uzmaguncha ([disconnect])
+  // ulanish ushlab turiladi: foreground servis jarayonni tirik saqlaydi, uzilsa o'zimiz qayta ulanamiz.
+  // `init` dan oldin e'lon qilingan: init ichida ishlatiladi (pastdagi mainHandler esa hali yaratilmagan bo'ladi).
+  private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  private val keepHandler = Handler(Looper.getMainLooper())
+  @Volatile private var reconnectAttempt = 0
+  private val reconnectRunnable = Runnable { tryReconnect() }
+
   // Telefonda Bluetooth o'chirilsa SDK uzilishni kech yoki umuman bildirmasligi mumkin: holatni o'zimiz kuzatamiz.
   private val bluetoothReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
       if (intent?.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
       when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
         BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> onBluetoothOff()
-        BluetoothAdapter.STATE_ON -> emitEvent("bluetooth", mapOf("on" to true))
+        BluetoothAdapter.STATE_ON -> {
+          emitEvent("bluetooth", mapOf("on" to true))
+          // Bluetooth qayta yoqildi: saqlangan soatga darhol qayta ulanamiz.
+          if (keepAliveId() != null) {
+            reconnectAttempt = 0
+            scheduleReconnect(immediate = true)
+          }
+        }
       }
     }
   }
@@ -225,17 +248,100 @@ class WatchController(
     } else {
       appContext.registerReceiver(bluetoothReceiver, filter)
     }
+
+    // Jarayon qayta yaratildi (ilova keshdan o'chirilgach qayta ochildi, yoki tizim servisni qayta ishga tushirdi) va
+    // foydalanuvchi soatni uzmagan: servis va qayta ulanish o'zi boshlanadi.
+    if (keepAliveId() != null) {
+      WatchForegroundService.start(appContext)
+      keepHandler.postDelayed({ scheduleReconnect(immediate = true) }, INIT_RECONNECT_DELAY_MS)
+    }
+    // Rutina budilnigi (jarayon qayta yaratilganda yo'qolgan bo'lishi mumkin): saqlangan jadvaldan qayta qo'yiladi.
+    RoutineScheduler.schedule(appContext)
   }
 
-  /** Modul yo'q qilinganda (JS qayta yuklanishi): qabul qilgich ikki marta ro'yxatda qolib ketmasin. */
-  fun release() {
-    try {
-      appContext.unregisterReceiver(bluetoothReceiver)
-    } catch (ignored: IllegalArgumentException) {
-      // Allaqachon olib tashlangan.
-    }
-    callBridge.release()
+  // ---------------------------------------------------------------- fonda ulanib turish
+
+  /** Foydalanuvchi uzmagan soat (null — uzgan yoki hech qachon ulanmagan). */
+  private fun keepAliveId(): String? = prefs.getString(KEY_KEEP_ID, null)
+
+  fun hasKeepAlive(): Boolean = keepAliveId() != null
+
+  /** Ulangach: soat eslab qolinadi, servis boshlanadi (yoki bildirishnomasi yangilanadi). */
+  private fun rememberKeepAlive() {
+    val id = currentId ?: return
+    prefs.edit().putString(KEY_KEEP_ID, id).apply()
+    reconnectAttempt = 0
+    keepHandler.removeCallbacks(reconnectRunnable)
+    if (WatchForegroundService.running) WatchForegroundService.refresh(appContext) else WatchForegroundService.start(appContext)
   }
+
+  /** Foydalanuvchi uzdi: qayta ulanmaymiz, servis to'xtaydi. */
+  private fun forgetKeepAlive() {
+    prefs.edit().remove(KEY_KEEP_ID).apply()
+    keepHandler.removeCallbacks(reconnectRunnable)
+    reconnectAttempt = 0
+    WatchForegroundService.stop(appContext)
+  }
+
+  /** Servis (qayta) ishga tushdi: ulanmagan bo'lsak, ulanishni boshlaymiz. */
+  fun ensureKeepAliveConnection() {
+    if (keepAliveId() == null || ready || connecting()) return
+    scheduleReconnect(immediate = true)
+  }
+
+  private fun connecting() = lastState == "connecting" || lastState == "authenticating"
+
+  /** Keyingi qayta ulanish urinishi: 5 s, 15 s, 1 daq, 2 daq, keyin har 5 daq. Bluetooth o'chiq bo'lsa — yoqilishini kutamiz. */
+  private fun scheduleReconnect(immediate: Boolean = false) {
+    if (keepAliveId() == null) return
+    keepHandler.removeCallbacks(reconnectRunnable)
+    WatchForegroundService.refresh(appContext)
+    if (!isBluetoothEnabled()) return
+    val delay = if (immediate) 0L else RECONNECT_DELAYS_MS[minOf(reconnectAttempt, RECONNECT_DELAYS_MS.size - 1)]
+    reconnectAttempt += 1
+    keepHandler.postDelayed(reconnectRunnable, delay)
+  }
+
+  private fun tryReconnect() {
+    val id = keepAliveId() ?: return
+    if (ready || connecting() || !isBluetoothEnabled()) return
+    connect(id, false)
+    // SDK javob bermay qolsa (soat uzoqda) urinish osilib qolmasin: vaqt tugasa tashlab, keyingisini rejalashtiramiz.
+    val token = session
+    keepHandler.postDelayed({
+      // Faqat shu urinish hali "ulanmoqda" holatida osilib turgan bo'lsa (xato bilan tugagani o'zi qayta rejalashtirilgan).
+      if (token == session && !ready && connecting() && keepAliveId() != null) {
+        dropConnection()
+        emitConn("disconnected", "Ulanish vaqti tugadi")
+        scheduleReconnect()
+      }
+    }, RECONNECT_TIMEOUT_MS)
+  }
+
+  /** Ulanish urinishi xato bilan tugadi: saqlangan soat bo'lsa, keyinroq yana urinamiz. */
+  private fun onConnectFailed(id: String) {
+    if (keepAliveId() == id) scheduleReconnect()
+  }
+
+  /** Servis bildirishnomasi uchun holat: "connected", "bluetoothOff" yoki "reconnecting". */
+  fun backgroundState(): String = when {
+    ready -> "connected"
+    !isBluetoothEnabled() -> "bluetoothOff"
+    else -> "reconnecting"
+  }
+
+  /**
+   * Servis bildirishnomasi matnlari joriy tilda (JS yuboradi, ilova yopiq bo'lganda ham ishlatish uchun saqlanadi).
+   * Kalitlar: channel, connected, reconnecting, bluetoothOff, disconnect.
+   */
+  fun setBackgroundTexts(texts: Map<String, String>) {
+    val edit = prefs.edit()
+    texts.forEach { (key, value) -> edit.putString("text_$key", value) }
+    edit.apply()
+    WatchForegroundService.refresh(appContext)
+  }
+
+  fun backgroundText(key: String): String = prefs.getString("text_$key", null) ?: (DEFAULT_TEXTS[key] ?: key)
 
   // ---------------------------------------------------------------- yordamchilar
 
@@ -275,6 +381,9 @@ class WatchController(
       emitConn("disconnected", "Bluetooth o'chirildi", "bluetoothOff")
     }
     emitEvent("bluetooth", mapOf("on" to false))
+    // Saqlangan soat eslab qolinadi: Bluetooth qayta yoqilganda ulanamiz (bluetoothReceiver), hozircha kutamiz.
+    keepHandler.removeCallbacks(reconnectRunnable)
+    WatchForegroundService.refresh(appContext)
   }
 
   /** Ulanishni tashlaydi; kech kelgan SDK javoblari [session] tufayli hech narsa yubormaydi. */
@@ -365,6 +474,7 @@ class WatchController(
       return@safe
     }
     manager.stopScanDevice()
+    keepHandler.removeCallbacks(reconnectRunnable) // qo'lda ulanish yoki urinish boshlandi: rejadagisi kerak emas
     currentId = id
     ready = false
     val token = ++session
@@ -379,6 +489,7 @@ class WatchController(
             emitData("log", "message" to "BLE ulandi (OAD rejimi: $isOadModel)")
           } else {
             emitConn("error", "Ulanib bo'lmadi: ${Code.toString(code)}")
+            onConnectFailed(id)
           }
         }
       },
@@ -389,6 +500,7 @@ class WatchController(
             authenticate(token)
           } else {
             emitConn("error", "Aloqa kanali ochilmadi: ${Code.toString(state)}")
+            onConnectFailed(id)
           }
         }
       },
@@ -493,6 +605,7 @@ class WatchController(
     registerStatusListener()
     if (callBridge.enabled) ensurePhoneListener()
     emitConn("ready")
+    rememberKeepAlive()
   }
 
   private fun registerStatusListener() {
@@ -508,6 +621,8 @@ class WatchController(
           } else {
             emitConn("disconnected", "Bluetooth o'chirildi", "bluetoothOff")
           }
+          // Foydalanuvchi uzmagan (soat uzoqlashdi, zaryadi tugadi ...): o'zimiz qayta ulanamiz.
+          scheduleReconnect()
         }
       }
     }
@@ -515,7 +630,12 @@ class WatchController(
     manager.registerConnectStatusListener(id, listener)
   }
 
+  /**
+   * Foydalanuvchi uzdi (ilovadagi "Uzish", "Bekor qilish", servis bildirishnomasidagi "Uzish") yoki parol xato: soat
+   * unutiladi, qayta ulanmaymiz va servis to'xtaydi. Keyingi ulanish faqat foydalanuvchi "Ulash"ni bosganda.
+   */
   fun disconnect() = safe("disconnect") {
+    forgetKeepAlive()
     dropConnection()
     emitConn("disconnected")
   }
@@ -539,6 +659,7 @@ class WatchController(
       }
       emitEvent("scan", mapOf("state" to "stopped"))
     }
+    forgetKeepAlive()
     dropConnection()
     emitConn("disconnected")
 
@@ -2283,5 +2404,28 @@ class WatchController(
     )
 
     @Volatile private var sdkInitialized = false
+
+    // Fonda ulanib turish
+    private const val PREFS_NAME = "veepoo_watch"
+    private const val KEY_KEEP_ID = "keep_alive_id"
+    private val RECONNECT_DELAYS_MS = longArrayOf(5_000L, 15_000L, 60_000L, 120_000L, 300_000L)
+    private const val RECONNECT_TIMEOUT_MS = 40_000L // bitta qayta ulanish urinishi shundan uzoq cho'zilmasin
+    private const val INIT_RECONNECT_DELAY_MS = 500L
+    /** JS matn yubormagan bo'lsa (eski JS yoki ilova hali ochilmagan). */
+    private val DEFAULT_TEXTS = mapOf(
+      "channel" to "Soat bilan aloqa",
+      "connected" to "Soat ulangan",
+      "reconnecting" to "Soat qidirilmoqda…",
+      "bluetoothOff" to "Bluetooth o'chiq: soat ulanmagan",
+      "disconnect" to "Uzish",
+    )
+
+    @Volatile private var instance: WatchController? = null
+
+    /** Jarayon uchun yagona controller: Expo moduli ham, foreground servis ham shu bilan ishlaydi. */
+    fun shared(context: Context): WatchController =
+      instance ?: synchronized(this) {
+        instance ?: WatchController(context).also { instance = it }
+      }
   }
 }

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useWatchPersonSync } from "@/features/activity";
 import { startRoutineRunner } from "@/features/myplan/lib/routine-runner";
+import { useWatchBackgroundTexts } from "@/shared/watch/use-background-texts";
 import { AppHeader } from "@/widgets/app-header/AppHeader";
 import { AppTabs } from "@/widgets/app-tabs/AppTabs";
 import { InAppNotice } from "@/widgets/in-app-notice/InAppNotice";
@@ -18,6 +19,8 @@ export default function AppLayout() {
   useEffect(() => startRoutineRunner(), []);
   // Bo'y, vazn, yosh, jins va qadam/uyqu maqsadi soatga: ulanganda va o'zgarganda (soat kkal/masofani shundan hisoblaydi).
   useWatchPersonSync();
+  // Android: soat fonda ulanib turadi; servis bildirishnomasi joriy tilda.
+  useWatchBackgroundTexts();
 
   return (
     <View className="flex-1 bg-background">

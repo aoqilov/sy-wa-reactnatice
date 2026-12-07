@@ -281,13 +281,52 @@ Nima nimaga bog'liq:
 | `plan` bildirishnomasi (o'lchovdan oldin) | **BLE ulanish tirik bo'lishi shart** | Android: foreground servis. iOS: OS jadvallangan lokal bildirishnoma + ANCS (7.3) |
 | `alert` (natijaga bog'liq) | Natijani olish uchun ulanish kerak | Android: servis. iOS: ilova yopiq paytda ishlamaydi |
 
-Android servis dizayni:
-- `WatchForegroundService` (`foregroundServiceType="connectedDevice"`): SDK ulanishini (`BluetoothService`) tirik ushlab turadi, ulanish uzilsa eksponentsial kechikish bilan qayta ulanadi (4.3).
-- Servis ichida `plan` jadvali: har bir yoqiq o'lchov uchun keyingi o'lchash vaqti (7.5) − `leadMin`; vaqti kelganda `notify(plan)`. Aniq vaqt uchun `AlarmManager` (exact alarm) ruxsatlari Play siyosati bilan cheklangan **[?]**, shuning uchun avval `Handler`/inexact variantni sinaymiz: bir necha soniya xato `leadMin = 2 daqiqa` bilan muhim emas.
-- Servis foydalanuvchi ilovani ochib "soatga ulanish"ni bosganda boshlanadi (Android 12+ da fondan foreground servis ishga tushirish cheklangan [?]). Qurilma qayta yoqilganda qayta ishga tushirish uchun `RECEIVE_BOOT_COMPLETED` va Android 14/15 qoidalari tekshiriladi **[?]**.
-- Ishlab chiqaruvchilar (Xiaomi, Huawei, Samsung ...) fon servislarini o'ldiradi. Ilovada "Fon rejimini sozlash" ko'rsatmasi: batareya optimallashtirishidan chiqarish (tizim sozlamalariga yo'naltirish; `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` Play'da cheklangan, shuning uchun to'g'ridan-to'g'ri so'ramaymiz) va avto-ishga tushirish ruxsati.
-- Servis o'ldirilsa: soat o'lchashda davom etadi, faqat `plan` bildirishnomalari to'xtaydi. Ilova qayta ochilganda sinxronlanadi va telefonga `status` (aloqa) chiqadi.
-- Play Console: foreground servis `connectedDevice` turini asoslash (soat bilan doimiy BLE aloqa) va ruxsat deklaratsiyasi.
+**Qaror (2026-11-30, foydalanuvchi): "AirPods kabi" — soat bir marta ulangach, foydalanuvchi o'zi uzmaguncha ulangan
+turadi, ilova keshdan o'chirilsa ham; rutinalar va ma'lumot almashish fonda ishlaydi.** Sabab: AirPods ulanishini OS
+(klassik Bluetooth profillari) ushlab turadi, soatnikini esa ilova jarayoni (Veepoo SDK, BLE GATT): jarayon o'lsa
+ulanish uziladi. Shuning uchun jarayonni foreground servis tirik ushlaydi. Bosqichlar (eski 2 va 5 — telefon qayta
+yoqilganda avto-start, ishlab chiqaruvchi fon rejimi ko'rsatmasi va Play Console hujjatlari — **hozir kerak emas**):
+
+1. **Ulanishni fonda ushlab turish (Android).**
+   - `WatchForegroundService` (`foregroundServiceType="connectedDevice"`): soat `ready` bo'lgach boshlanadi, ulanish
+     egasi — servis (ilova/JS emas); ilova keshdan o'chirilsa ham jarayon tirik.
+   - Doimiy bildirishnoma "Soat ulangan" + "Uzish" tugmasi (foreground servis uchun majburiy).
+   - Native avto-qayta ulanish: uzilsa eksponentsial kechikish (5 s → 15 s → 1 daq → … 5 daq gacha), Bluetooth qayta
+     yoqilsa darhol.
+   - "Uzish" (bildirishnomadan yoki ilovadan) — foydalanuvchi uzgani saqlanadi: qayta ulanmaydi va servis to'xtaydi,
+     keyingi ulanish faqat foydalanuvchi "Ulash"ni bosganda.
+   - Mezon: ilova keshdan o'chirilgan, ekran o'chiq — soat ulangan qoladi; soat uzoqlashib qaytsa o'zi ulanadi.
+   - **[x] Yozildi (2026-11-30), soatda sinalmagan.** `WatchForegroundService.kt`; `WatchController` endi jarayon uchun
+     bitta (`WatchController.shared`), JS'ga hodisalar almashtiriladigan `sink` orqali (modul yo'q qilinsa ulanish
+     qoladi). Saqlangan soat `SharedPreferences` (`veepoo_watch` / `keep_alive_id`): `markReady` da yoziladi,
+     `disconnect()`/`disconnectAll()` da o'chadi (JS'dagi barcha `disconnect` chaqiruvlari foydalanuvchi amali:
+     "Uzish", "Bekor qilish", "Qaytadan urinish", "Hamma soatlarni uzish"). Qayta ulanish: kutilmagan uzilish va ulanish
+     xatosida 5 s → 15 s → 1 daq → 2 daq → 5 daq, bitta urinish 40 s dan oshsa tashlanadi; Bluetooth yoqilganda va
+     jarayon qayta yaratilganda darhol. Bildirishnoma matnlari JS'dan (`setBackgroundTexts`, uch tilda), JS yo'q bo'lsa
+     o'zbekcha standart.
+2. **Rutinalar fonda.** Fonda Android JS taymerlarini ishonchli ishlatmaydi (Headless JS vazifasi ishlab turgandagina).
+   - **[x] Yozildi (2026-11-30), soatda sinalmagan. Tanlov: vaqt — native, o'lchov — mavjud JS (Headless JS).** O'lchash
+     oqimlari (`measure.ts`, ~350 qator, soatda sinalgan) Kotlin'ga ko'chirilmadi: ikki nusxa va sinalmagan port xavfi.
+   - `RoutineScheduler.kt`: JS jadvalni yuboradi (`setRoutineSchedule`, `routines.ts` yuklanganda va o'zgarganda),
+     keyingi to'r chegarasiga (+5 s) `AlarmManager` budilnigi; `SCHEDULE_EXACT_ALARM` bo'lsa aniq, aks holda tizim
+     kechiktirishi mumkin (Android 14+ da ruxsat standart bo'yicha yo'q — so'ramaymiz). Controller yaratilganda qayta qo'yiladi.
+   - `RoutineAlarmReceiver`: keyingi budilnik; soat eslab qolingan bo'lsa (foydalanuvchi uzmagan) foreground servis va
+     `WatchRoutineTaskService` (HeadlessJsTaskService, "WatchRoutines", 15 daq chegara, ilova ochiq bo'lsa ham).
+   - JS: `index.js` (maxsus kirish nuqtasi, Expo Router oxirida) → `src/background-tasks.ts` → `runDueRoutines`:
+     soatni 45 s kutadi, vaqti kelgan rutinalarni birin-ketin o'lchaydi (yangisi faqat to'liq sig'sa, 14 daq ichida),
+     natija `appendReading` bilan Tarix'ga. Qaysi bo'lak o'lchangani saqlanadi (`myplan.routines.seen.v1`): ilova ochiq
+     paytdagi tick va fondagi vazifa bitta holatdan foydalanadi, bitta o'lchov ikki marta bo'lmaydi.
+   - Hali yo'q: o'lchovdan oldin soatga `plan` xabari; iOS (rutina faqat ilova ochiqda).
+3. **Fonda ma'lumot almashish.** Soat tarixi har 30–60 daqiqada fonda o'qiladi (soat xotirasi to'lib ketmasin);
+   qo'ng'iroqlarni soatga uzatish (`CallBridge`) servisga; uzoq uzilishda telefonga `status` bildirishnomasi.
+4. **iOS.** `bluetooth-central` fon rejimi bor; CoreBluetooth holatni tiklash (state restoration) qo'shiladi — Veepoo
+   iOS SDK qo'llashi tekshiriladi **[?]**. Foydalanuvchi ilovani surib yopsa iOS uni Bluetooth uchun qayta ishga
+   tushirmaydi (OS qoidasi): ilova ochilguncha uzilgan. Rutinalar iOS'da fonda o'lchay olmaydi — OS jadvallagan lokal
+   bildirishnoma + ANCS orqali soatga eslatma.
+
+Qolgan cheklovlar (2 va 5 olib tashlangani uchun): telefon qayta yoqilgach ilova bir marta ochilmaguncha soat
+ulanmaydi; ba'zi ishlab chiqaruvchilar (Xiaomi, Huawei, Samsung ...) servisni o'ldirishi mumkin — shunda ilova
+ochilganda qayta ulanadi; Google Play'ga chiqarishda foreground servis turini asoslash baribir talab qilinadi.
 
 ---
 

@@ -18,6 +18,16 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
    * ~4 s dan keyin "event" {type: "disconnectAll", found, left: string[]} — hali ulangan qolganlar.
    */
   disconnectAll(): void;
+  /**
+   * Android: soat fonda ulanib turadi (foreground servis, foydalanuvchi uzmaguncha). Servis bildirishnomasi matnlari
+   * joriy tilda — kalitlar: channel, connected, reconnecting, bluetoothOff, disconnect. Eski build'da va iOS'da yo'q.
+   */
+  setBackgroundTexts?(texts: Record<string, string>): void;
+  /**
+   * Android: rutinalar fonda — jadval saqlanadi va keyingi vaqtga budilnik qo'yiladi; vaqti kelganda Headless JS vazifasi
+   * "WatchRoutines" ishga tushadi (ilova yopiq bo'lsa ham). Eski build'da va iOS'da yo'q.
+   */
+  setRoutineSchedule?(routines: { key: string; intervalMin: number; enabled: boolean }[]): void;
 
   readBattery(): void;
   startHeart(): void;

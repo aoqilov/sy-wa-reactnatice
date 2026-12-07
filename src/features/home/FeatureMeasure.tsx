@@ -37,7 +37,7 @@ const LOW_BATTERY_METRICS: readonly MetricKey[] = ["pressurePump", "ecg", "bodyC
 const MIN_BATTERY = 25;
 // Natija qo'l holatiga kuchli bog'liq o'lchovlar: "Boshlash" bosilganda avval holat videosi va "Siz shu holatdamisiz?"
 // so'raladi, o'lchov faqat "Ha" dan keyin boshlanadi.
-const POSITION_CHECK_METRICS: readonly MetricKey[] = ["pressurePump"];
+const POSITION_CHECK_METRICS: readonly MetricKey[] = ["pressurePump", "ecg"];
 
 const startOfToday = () => {
   const d = new Date();

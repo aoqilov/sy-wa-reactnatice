@@ -371,6 +371,14 @@ function getSnapshot() {
   return state;
 }
 
+/**
+ * Native hodisalarni tinglashni boshlaydi va joriy ulanish holatini oladi. Odatda birinchi `useWatchConnection` qiladi;
+ * ekransiz ishlaydigan kod (fondagi rutina vazifasi) uni o'zi chaqiradi.
+ */
+export function startWatchConnection() {
+  ensureStarted();
+}
+
 /** Hook'siz o'qish (masalan, EKG yozuvini saqlash paytida qurilma ma'lumoti uchun). */
 export function getWatchConnection(): WatchConnection {
   return state;

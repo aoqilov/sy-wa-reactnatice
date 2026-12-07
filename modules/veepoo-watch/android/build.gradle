@@ -41,6 +41,9 @@ dependencies {
   implementation 'no.nordicsemi.android.support.v18:scanner:1.4.2'
   implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
 
+  // Rutinalar fonda: Headless JS servisi (HeadlessJsTaskService) React Native'dan. Versiyani RN gradle plagini beradi.
+  implementation 'com.facebook.react:react-android'
+
   // SDK ichidagi gson-2.2.4.jar o'rniga Maven'dagi gson: boshqa kutubxonalar bilan "Duplicate class" bo'lmasligi uchun.
   implementation 'com.google.code.gson:gson:2.10.1'
 }

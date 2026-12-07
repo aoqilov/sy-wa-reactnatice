@@ -73,7 +73,7 @@ const UZ: Record<MetricKey, MetricInfo> = {
   sugar: {
     about:
       "Shakar (glyukoza) — qondagi qand miqdori. Och qoringa normal ko'rsatkich odatda 3.9–5.6 mmol/l.",
-    how: "Soat teriga tegmasdan, optik datchik orqali qand miqdorini taxminiy baholaydi. Natija glyukometr o'rnini bosmaydi.",
+    how: "Soat terini teshmasdan, optik datchik orqali qand miqdorini taxminiy baholaydi. Natija glyukometr o'rnini bosmaydi.",
     tips: [
       "Eng ishonchli taqqoslash uchun och qoringa o'lchang.",
       "Diabet bo'lsa, davolash qarorlarini glyukometr natijasiga tayanib qiling.",
