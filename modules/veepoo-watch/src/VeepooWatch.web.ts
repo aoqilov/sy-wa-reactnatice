@@ -20,6 +20,7 @@ class VeepooWatchWeb extends NativeModule<VeepooWatchEvents> {
   disconnectAll(): void {}
   setBackgroundTexts(_texts: Record<string, string>): void {}
   setRoutineSchedule(_routines: { key: string; intervalMin: number; enabled: boolean }[]): void {}
+  setRoutineLast(_key: string, _value: string, _at: number): void {}
 
   readBattery(): void {}
   startHeart(): void {}

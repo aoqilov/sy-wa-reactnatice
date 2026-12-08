@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import { getJSON, setJSON } from "@/shared/storage/storage";
+import { MEASURE_MAX_MS } from "@/shared/watch/measure";
 
 import watchModule from "../../../../modules/veepoo-watch";
 
@@ -33,6 +34,21 @@ export const ROUTINE_KEYS: readonly MetricKey[] = [
   "blood",
   "stress",
 ];
+
+/** Shundan qisqa (yoki teng) intervalda Rejam "batareya tezroq tugaydi" deb ogohlantiradi. */
+export const BATTERY_WARN_MIN = 10;
+
+/**
+ * Bir vaqtga to'g'ri kelgan yoqiq rutinalar eng qisqa intervalga sig'adimi. Soat bir vaqtda bitta o'lchov qiladi
+ * (routine-runner ketma-ket bajaradi): hammasining eng uzun davomiyligi yig'indisi intervaldan oshsa, soat band bo'lgan
+ * paytdagi o'lchovlar o'tkazib yuboriladi. true — sig'maydi (Rejam ogohlantiradi, saqlashni to'smaydi).
+ */
+export function routinesOverflow(list: Routine[]): boolean {
+  const on = list.filter((r) => r.enabled);
+  if (on.length < 2) return false;
+  const totalMs = on.reduce((sum, r) => sum + (MEASURE_MAX_MS[r.key] ?? 0), 0);
+  return totalMs > Math.min(...on.map((r) => r.intervalMin)) * 60_000;
+}
 
 const STORAGE_KEY = "myplan.routines.v1";
 

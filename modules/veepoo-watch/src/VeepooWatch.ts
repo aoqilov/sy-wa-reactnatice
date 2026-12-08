@@ -20,14 +20,22 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
   disconnectAll(): void;
   /**
    * Android: soat fonda ulanib turadi (foreground servis, foydalanuvchi uzmaguncha). Servis bildirishnomasi matnlari
-   * joriy tilda — kalitlar: channel, connected, reconnecting, bluetoothOff, disconnect. Eski build'da va iOS'da yo'q.
+   * joriy tilda — kalitlar: channel, connected, reconnecting, bluetoothOff, disconnect; rutinalar uchun shablonlar
+   * (routineOne, routineMany, routineLine, routineNext, routineLast, routinePaused*), `every.*`, `name.*`, `metric.*`,
+   * `unit.*` va `openUrl` (bosilganda ochiladigan sahifa). Eski build'da va iOS'da yo'q.
    */
   setBackgroundTexts?(texts: Record<string, string>): void;
   /**
    * Android: rutinalar fonda — jadval saqlanadi va keyingi vaqtga budilnik qo'yiladi; vaqti kelganda Headless JS vazifasi
-   * "WatchRoutines" ishga tushadi (ilova yopiq bo'lsa ham). Eski build'da va iOS'da yo'q.
+   * "WatchRoutines" ishga tushadi (ilova yopiq bo'lsa ham). Servis bildirishnomasi rutinalarni ko'rsatadi.
+   * Eski build'da va iOS'da yo'q.
    */
   setRoutineSchedule?(routines: { key: string; intervalMin: number; enabled: boolean }[]): void;
+  /**
+   * Android: oxirgi rutina o'lchovi (servis bildirishnomasidagi "Oxirgi: ..." qatori). `value` — ko'rsatiladigan qiymat
+   * birliksiz ("72", "126/82"), birlikni native joriy tilda qo'shadi; `at` — ms. Eski build'da va iOS'da yo'q.
+   */
+  setRoutineLast?(key: string, value: string, at: number): void;
 
   readBattery(): void;
   startHeart(): void;

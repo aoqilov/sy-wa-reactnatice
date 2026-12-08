@@ -176,6 +176,20 @@ const DETECT_IDLE_MS = 15_000;
 const DETECT_MAX_MS = 150_000;
 const BODY_NO_CONTACT = 15; // barmoq hali tegmagan: shuncha paket kutiladi
 const BODY_LEAD_OFF = 4; // SDK: barmoq 4 marta ketma-ket ko'tarilsa, ilova o'lchovni to'xtatadi
+
+/**
+ * Rutina jadvalini tekshirish uchun: o'lchov eng ko'pi bilan qancha davom etadi (ms, yuqoridagi chegaralar). Soat bir
+ * vaqtda bitta o'lchov qiladi, shuning uchun bir vaqtga to'g'ri kelgan rutinalar ketma-ket bajariladi.
+ */
+export const MEASURE_MAX_MS: Partial<Record<MeasureKey, number>> = {
+  pulse: HR_MS,
+  oxygen: SPO2_MS,
+  pressurePump: CUFF_MAX_MS,
+  temperature: TEMP_MAX_MS,
+  sugar: GLUCOSE_MAX_MS,
+  blood: BLOOD_MAX_MS,
+  stress: DETECT_MAX_MS,
+};
 // EKG paytida soat boshqa ishda: band (optik o'lchov va h.k.), zaryadda yoki batareya past.
 const ECG_BUSY = ["BUSY", "DETECT_BP", "DETECT_HEART", "DETECT_AUTO_FIVE", "DETECT_SP", "DETECT_FTG", "DETECT_PPG", "CHARGING", "CHARG_LOW"];
 

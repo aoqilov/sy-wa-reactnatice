@@ -7,7 +7,7 @@ import type { Metric, MetricKey } from "@/features/home/api/get-metrics";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
-import { INTERVALS, type Routine, ROUTINE_KEYS } from "../api/routines";
+import { BATTERY_WARN_MIN, INTERVALS, type Routine, ROUTINE_KEYS, routinesOverflow } from "../api/routines";
 import { DAY_END, intervalShort, intervalText, perDay } from "../lib/schedule";
 
 const GAP = 8;
@@ -30,6 +30,7 @@ export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, 
   const { width } = useWindowDimensions();
   const primary = useThemeColor("primary", "#1E6FEB");
   const muted = useThemeColor("muted", "#6B7385");
+  const warning = useThemeColor("warning", "#E58A00");
   const t = useT();
 
   const editing = editingKey ? routines.find((r) => r.key === editingKey) : undefined;
@@ -39,6 +40,20 @@ export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, 
   const itemWidth = (width - PADDING * 2 - GAP) / 2;
   const selectable = metrics.filter((m) => ROUTINE_KEYS.includes(m.key));
   const selected = metrics.find((m) => m.key === selectedKey);
+
+  // Saqlanganda jadval qanday bo'ladi: ogohlantirishlar shu qoralama bo'yicha (saqlashni to'smaydi).
+  const draft: Routine[] = selectedKey
+    ? [
+        ...routines.filter((r) => r.key !== selectedKey),
+        { key: selectedKey, intervalMin: interval, enabled: editing?.enabled ?? true },
+      ]
+    : routines;
+  const warnings = selected
+    ? [
+        interval <= BATTERY_WARN_MIN ? t("routine.sheet.battery") : null,
+        routinesOverflow(draft) ? t("routine.sheet.overflow") : null,
+      ].filter((w): w is string => w !== null)
+    : [];
 
   return (
     <CusBottomSheet visible={visible} onClose={onClose} initialSnap="full" title={editing ? t("routine.sheet.edit") : t("routine.sheet.new")}>
@@ -103,6 +118,14 @@ export function RoutineSheet({ visible, onClose, metrics, routines, editingKey, 
             : t("plan.sheet.pickFirst")}
         </CusText>
       </CusCard>
+      {warnings.map((w) => (
+        <View key={w} className="flex-row items-start gap-2">
+          <Octicons name="alert" size={14} color={warning} style={{ marginTop: 2 }} />
+          <CusText variant="caption" tone="warning" className="flex-1">
+            {w}
+          </CusText>
+        </View>
+      ))}
 
       {/* 3. Saqlash */}
       <CusButton

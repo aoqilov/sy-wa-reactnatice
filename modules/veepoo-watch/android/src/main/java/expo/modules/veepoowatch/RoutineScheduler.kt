@@ -26,6 +26,9 @@ import java.util.Calendar
 object RoutineScheduler {
   private const val PREFS_NAME = "veepoo_watch"
   private const val KEY_ROUTINES = "routines"
+  private const val KEY_LAST_KEY = "routine_last_key"
+  private const val KEY_LAST_VALUE = "routine_last_value"
+  private const val KEY_LAST_AT = "routine_last_at"
   private const val REQUEST_CODE = 0x5A02
   /** To'r chegarasidan keyin shuncha kutiladi: JS bo'lak hisobi chegaraga tushib qolmasin. */
   private const val FIRE_OFFSET_MS = 5_000L
@@ -45,6 +48,39 @@ object RoutineScheduler {
     }
     prefs(context).edit().putString(KEY_ROUTINES, array.toString()).apply()
     schedule(context)
+    // Servis bildirishnomasida rutinalar ro'yxati ("Soat har 5 daqiqada puls o'lchaydi").
+    WatchForegroundService.refresh(context)
+  }
+
+  /** Yoqiq rutinalar (saqlangan tartibda): bildirishnoma matni uchun. */
+  fun enabledRoutines(context: Context): List<Pair<String, Int>> =
+    load(context).filter { it.enabled && it.intervalMin > 0 }.map { it.key to it.intervalMin }
+
+  /** Keyingi o'lchov vaqti (ms, to'r chegarasi) va o'sha paytda vaqti keladigan rutinalar. Yoqiq rutina bo'lmasa — null. */
+  fun nextSlot(context: Context, now: Long = System.currentTimeMillis()): Pair<Long, List<String>>? {
+    val enabled = load(context).filter { it.enabled && it.intervalMin > 0 }
+    val at = nextFireAt(enabled, now) ?: return null
+    val cal = Calendar.getInstance().apply { timeInMillis = at - FIRE_OFFSET_MS }
+    // 24:00 (keyingi kun boshi) hamma interval uchun chegara.
+    val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+    val keys = enabled.filter { minute % it.intervalMin == 0 }.map { it.key }
+    return (at - FIRE_OFFSET_MS) to keys
+  }
+
+  /** Oxirgi rutina o'lchovi (JS fondagi o'lchovdan keyin yuboradi): bildirishnomadagi "Oxirgi: ..." qatori. */
+  fun saveLast(context: Context, key: String, value: String, at: Long) {
+    prefs(context).edit()
+      .putString(KEY_LAST_KEY, key)
+      .putString(KEY_LAST_VALUE, value)
+      .putLong(KEY_LAST_AT, at)
+      .apply()
+  }
+
+  /** (key, qiymat, vaqt ms). Yo'q bo'lsa — null. */
+  fun last(context: Context): Triple<String, String, Long>? {
+    val p = prefs(context)
+    val key = p.getString(KEY_LAST_KEY, null) ?: return null
+    return Triple(key, p.getString(KEY_LAST_VALUE, null) ?: "", p.getLong(KEY_LAST_AT, 0L))
   }
 
   /** Keyingi budilnikni qo'yadi (yoqiq rutina bo'lmasa — bekor qiladi). */
@@ -117,6 +153,8 @@ class RoutineAlarmReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     val app = context.applicationContext
     RoutineScheduler.schedule(app)
+    // Bildirishnomadagi "Keyingisi: ..." vaqti keyingi chegaraga o'tadi.
+    WatchForegroundService.refresh(app)
 
     val controller = WatchController.shared(app)
     if (!controller.hasKeepAlive()) return

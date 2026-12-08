@@ -5,6 +5,7 @@ import { canMeasure, isMeasuring, startMeasure } from "@/shared/watch/measure";
 import { getWatchConnection, startWatchConnection } from "@/shared/watch/watch-connection";
 import { logWatch } from "@/shared/watch/watch-log";
 
+import watchModule from "../../../../modules/veepoo-watch";
 import { getRoutines, loadRoutines, routinesLoaded } from "../api/routines";
 
 // Rutinalarni ishga tushiradi: belgilangan vaqtda soatdan o'lchashni so'raydi va natijani saqlaydi (Home'dagi "Boshlash"
@@ -60,6 +61,16 @@ function saveSeen() {
   setJSON(SEEN_KEY, Object.fromEntries(seen)).catch(() => {});
 }
 
+/** Android: servis bildirishnomasidagi "Oxirgi: puls 72 zarb/daq · 14:30" qatori (birlikni native joriy tilda qo'yadi). */
+function showInNotice(key: MetricKey, value: string, at: number) {
+  if (typeof watchModule?.setRoutineLast !== "function") return;
+  try {
+    watchModule.setRoutineLast(key, value, at);
+  } catch {
+    // Eski build: bildirishnomada oxirgi natija ko'rinmaydi, o'lchov baribir saqlangan.
+  }
+}
+
 /** Bitta o'lchov: tugaganda (natija, xato yoki vaqt tugashi) resolve bo'ladi. */
 function run(key: MetricKey): Promise<void> {
   return new Promise((resolve) => {
@@ -84,7 +95,9 @@ function run(key: MetricKey): Promise<void> {
     cancel = startMeasure(key, {
       onProgress: () => {},
       onDone: (raw) => {
-        appendReading(toStoredReading(raw)).catch(() => {});
+        const reading = toStoredReading(raw);
+        appendReading(reading).catch(() => {});
+        showInNotice(reading.key, reading.value, reading.at);
         finish("natija saqlandi");
       },
       // Xato bo'lsa (soat band, taqilmagan ...) keyingi to'r bo'lagida qayta uriniladi.

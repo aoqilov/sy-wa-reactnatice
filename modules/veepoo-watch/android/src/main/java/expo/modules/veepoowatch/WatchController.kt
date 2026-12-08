@@ -332,7 +332,8 @@ class WatchController private constructor(context: Context) {
 
   /**
    * Servis bildirishnomasi matnlari joriy tilda (JS yuboradi, ilova yopiq bo'lganda ham ishlatish uchun saqlanadi).
-   * Kalitlar: channel, connected, reconnecting, bluetoothOff, disconnect.
+   * Kalitlar: channel, connected, reconnecting, bluetoothOff, disconnect; rutinalar uchun shablonlar, `name.*`,
+   * `metric.*`, `unit.*`, `every.*` va `openUrl` ([RoutineNotice], standartlari [DEFAULT_TEXTS] da).
    */
   fun setBackgroundTexts(texts: Map<String, String>) {
     val edit = prefs.edit()
@@ -2418,6 +2419,37 @@ class WatchController private constructor(context: Context) {
       "reconnecting" to "Soat qidirilmoqda…",
       "bluetoothOff" to "Bluetooth o'chiq: soat ulanmagan",
       "disconnect" to "Uzish",
+      // Rutinalar (RoutineNotice): shablonlar, o'lchov nomlari (ro'yxat va gap ichida) va birliklar.
+      "routineOne" to "Soat {every} {metric} o'lchaydi",
+      "routineMany" to "Soat {n} ta o'lchovni avtomatik o'lchaydi",
+      "routineLine" to "{name} — {every}",
+      "routineNext" to "Keyingisi: {time} · {names}",
+      "routineLast" to "Oxirgi: {name} {value} · {time}",
+      "routinePausedReconnecting" to "Soat uzildi — o'lchovlar to'xtab turibdi. Qayta ulanmoqda…",
+      "routinePausedBluetooth" to "Bluetooth o'chiq — o'lchovlar to'xtab turibdi",
+      "every.min" to "har {n} daqiqada",
+      "every.hour" to "har {n} soatda",
+      "name.pulse" to "Puls",
+      "name.pressurePump" to "Bosim (nasos)",
+      "name.oxygen" to "Kislorod",
+      "name.temperature" to "Temperatura",
+      "name.sugar" to "Shakar",
+      "name.blood" to "Qon tahlili",
+      "name.stress" to "Stress",
+      "metric.pulse" to "puls",
+      "metric.pressurePump" to "bosim",
+      "metric.oxygen" to "qondagi kislorod",
+      "metric.temperature" to "harorat",
+      "metric.sugar" to "qondagi shakar",
+      "metric.blood" to "qon tahlili",
+      "metric.stress" to "stress",
+      "unit.pulse" to "zarb/daq",
+      "unit.pressurePump" to "mmHg",
+      "unit.oxygen" to "% SpO2",
+      "unit.temperature" to "°C",
+      "unit.sugar" to "mmol/l",
+      "unit.blood" to "ko'rsatkich me'yorda",
+      "unit.stress" to "/ 100",
     )
 
     @Volatile private var instance: WatchController? = null

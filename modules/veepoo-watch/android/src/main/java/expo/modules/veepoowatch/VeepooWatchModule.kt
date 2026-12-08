@@ -110,6 +110,12 @@ class VeepooWatchModule : Module() {
       val context = appContext.reactContext?.applicationContext ?: return@Function
       RoutineScheduler.save(context, routines)
     }
+    // Oxirgi rutina o'lchovi: servis bildirishnomasidagi "Oxirgi: puls 72 zarb/daq · 14:30" qatori.
+    Function("setRoutineLast") { key: String, value: String, at: Double ->
+      val context = appContext.reactContext?.applicationContext ?: return@Function
+      RoutineScheduler.saveLast(context, key, value, at.toLong())
+      WatchForegroundService.refresh(context)
+    }
 
     // O'lchovlar
     Function("readBattery") { controller().readBattery() }

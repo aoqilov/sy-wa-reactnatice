@@ -316,6 +316,28 @@ yoqilganda avto-start, ishlab chiqaruvchi fon rejimi ko'rsatmasi va Play Console
      soatni 45 s kutadi, vaqti kelgan rutinalarni birin-ketin o'lchaydi (yangisi faqat to'liq sig'sa, 14 daq ichida),
      natija `appendReading` bilan Tarix'ga. Qaysi bo'lak o'lchangani saqlanadi (`myplan.routines.seen.v1`): ilova ochiq
      paytdagi tick va fondagi vazifa bitta holatdan foydalanadi, bitta o'lchov ikki marta bo'lmaydi.
+   - **[x] Servis bildirishnomasida rutinalar (2026-12-07, foydalanuvchi qarori "A": jadvalni telefon yuritadi;
+     soatda sinalmagan).**
+     - Matn:
+       - bitta rutina: "Soat har 5 daqiqada puls o'lchaydi";
+       - bir nechta: "Soat 3 ta o'lchovni avtomatik o'lchaydi" va ochilganda har biri alohida qatorda;
+       - qo'shimcha qatorlar: "Keyingisi: 14:35 · Puls", "Oxirgi: Puls 72 zarb/daq · 14:30";
+       - soat uzilgan yoki Bluetooth o'chiq bo'lsa: "o'lchovlar to'xtab turibdi".
+     - Bildirishnoma bosilsa "Rejam" ochiladi (`openUrl`, expo-router deep link).
+     - Native: `RoutineNotice.kt` matnni yig'adi. Ma'lumot `RoutineScheduler` dan olinadi: `enabledRoutines`, `nextSlot`,
+       `saveLast`/`last`.
+     - Bildirishnoma qachon yangilanadi: jadval saqlanganda, har budilnikda, `setRoutineLast` da va holat yoki til
+       almashganda.
+     - Shablonlar, nomlar (ro'yxat va gap ichidagi shakl, rus tilida kelishikda) va birliklar uch tilda JS'dan keladi:
+       `features/myplan/hooks/use-routine-notice-texts.ts` → `setBackgroundTexts`. O'zbekcha standartlari
+       `WatchController.DEFAULT_TEXTS` da.
+     - Rejam oynasida ikki ogohlantirish (saqlashni to'smaydi):
+       - interval ≤ 10 daqiqa: batareya tezroq tugaydi;
+       - bir vaqtga to'g'ri kelgan rutinalarning eng uzun davomiyligi yig'indisi (`MEASURE_MAX_MS`) eng qisqa
+         intervaldan oshsa: ba'zi o'lchovlar o'tkazib yuboriladi (`routinesOverflow`).
+     - **Sinovda tekshiriladi:** Doze'da 5 daqiqalik budilnik kechikadimi. Kechiksa: `setAlarmClock` yoki o'lchovni
+       servis ichida boshlash.
+     - **Hali yo'q:** telefon qayta yoqilgach o'zi davom etishi (`RECEIVE_BOOT_COMPLETED`).
    - Hali yo'q: o'lchovdan oldin soatga `plan` xabari; iOS (rutina faqat ilova ochiqda).
 3. **Fonda ma'lumot almashish.** Soat tarixi har 30–60 daqiqada fonda o'qiladi (soat xotirasi to'lib ketmasin);
    qo'ng'iroqlarni soatga uzatish (`CallBridge`) servisga; uzoq uzilishda telefonga `status` bildirishnomasi.

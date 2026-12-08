@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 
@@ -128,8 +129,14 @@ class WatchForegroundService : Service() {
     private fun buildNotification(context: Context, controller: WatchController): Notification {
       ensureChannel(context, controller.backgroundText("channel"))
 
+      val content = RoutineNotice.build(context, controller)
       val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        // Rutina bor bo'lsa bosilganda "Rejam" sahifasi ochiladi (havola JS'dan: expo-router deep link).
+        content.openUrl?.let { url ->
+          action = Intent.ACTION_VIEW
+          data = Uri.parse(url)
+        }
       }
       val pendingFlags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
       val open = launch?.let { PendingIntent.getActivity(context, 0, it, pendingFlags) }
@@ -149,7 +156,7 @@ class WatchForegroundService : Service() {
       builder
         .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
         .setContentTitle(context.applicationInfo.loadLabel(context.packageManager).toString())
-        .setContentText(controller.backgroundText(controller.backgroundState()))
+        .setContentText(content.text)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setShowWhen(false)
@@ -162,6 +169,10 @@ class WatchForegroundService : Service() {
           ).build(),
         )
       open?.let { builder.setContentIntent(it) }
+      // Bir nechta qator (rutinalar ro'yxati, keyingi va oxirgi o'lchov): bildirishnoma ochilganda ko'rinadi.
+      if (content.details.isNotEmpty()) {
+        builder.setStyle(Notification.BigTextStyle().bigText((listOf(content.text) + content.details).joinToString("\n")))
+      }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         // Bildirishnoma darhol ko'rinsin (Android 12+ uni 10 s gacha kechiktirishi mumkin).
         builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
