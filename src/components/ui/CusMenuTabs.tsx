@@ -1,6 +1,11 @@
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-export type CusMenuTab = { label: string; value: string };
+export type CusMenuTab = {
+  label: string;
+  value: string;
+  /** Yangi narsalar soni (masalan kiruvchi takliflar): yorliq yonida kichik ko'k belgi. 0 yoki yo'q — ko'rinmaydi. */
+  badge?: number;
+};
 
 type Props = {
   tabs: CusMenuTab[];
@@ -21,12 +26,18 @@ export function CusMenuTabs({ tabs, value, onChange, className = "" }: Props) {
               key={t.value}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
+              accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : undefined}
               onPress={() => onChange(t.value)}
-              className={`border-b-2 px-4 py-3 ${active ? "border-primary" : "border-transparent"}`}
+              className={`flex-row items-center gap-1.5 border-b-2 px-4 py-3 ${active ? "border-primary" : "border-transparent"}`}
             >
               <Text className={`text-base ${active ? "font-semibold text-primary" : "text-muted"}`}>
                 {t.label}
               </Text>
+              {t.badge ? (
+                <View className="h-5 items-center justify-center rounded-full bg-primary px-1.5" style={{ minWidth: 20 }}>
+                  <Text className="text-xs font-semibold text-white">{t.badge}</Text>
+                </View>
+              ) : null}
             </Pressable>
           );
         })}

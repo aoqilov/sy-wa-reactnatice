@@ -1,12 +1,15 @@
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import { appendReading, toStoredReading } from "@/features/home/lib/readings";
+import { ensureSettingsLoaded } from "@/shared/settings/settings";
 import { getJSON, setJSON } from "@/shared/storage/storage";
-import { canMeasure, isMeasuring, startMeasure } from "@/shared/watch/measure";
+import { canMeasure, isMeasuring, type MeasureKey, startMeasure } from "@/shared/watch/measure";
 import { getWatchConnection, startWatchConnection } from "@/shared/watch/watch-connection";
 import { logWatch } from "@/shared/watch/watch-log";
 
 import watchModule from "../../../../modules/veepoo-watch";
 import { getRoutines, loadRoutines, routinesLoaded } from "../api/routines";
+import { hasNotice, hideRoutineNotice, NOTICE_LEAD_S, showRoutineNotice } from "./routine-notice";
+import { inQuiet } from "./schedule";
 
 // Rutinalarni ishga tushiradi: belgilangan vaqtda soatdan o'lchashni so'raydi va natijani saqlaydi (Home'dagi "Boshlash"
 // bilan bir xil o'lchash oqimi, shared/watch/measure.ts). S105/E500 intervalni soatning o'ziga yozishni qo'llamaydi,
@@ -71,13 +74,31 @@ function showInNotice(key: MetricKey, value: string, at: number) {
   }
 }
 
-/** Bitta o'lchov: tugaganda (natija, xato yoki vaqt tugashi) resolve bo'ladi. */
-function run(key: MetricKey): Promise<void> {
-  return new Promise((resolve) => {
-    if (!canMeasure(key)) {
-      resolve();
+/**
+ * Bitta o'lchov. Bosimda avval eslatma chiqadi ("5 soniyadan keyin ... qo'lingizni to'g'rilab oling") va NOTICE_LEAD_S
+ * soniya kutiladi. Shu orada soat uzilsa yoki Home'da boshqa o'lchov boshlansa, bu o'lchov o'tkazib yuboriladi
+ * (bo'lak allaqachon "o'lchandi" deb belgilangan: keyingi to'r vaqtida qayta uriniladi).
+ */
+async function run(key: MetricKey): Promise<void> {
+  if (!canMeasure(key)) return;
+  if (!hasNotice(key)) return measure(key);
+  await showRoutineNotice(key);
+  logWatch(`[rutina] ${key}: eslatma, ${NOTICE_LEAD_S} s dan keyin o'lchanadi`);
+  await sleep(NOTICE_LEAD_S * 1000);
+  try {
+    if (isMeasuring() || getWatchConnection().status !== "ready") {
+      logWatch(`[rutina] ${key}: soat band yoki uzildi, o'tkazib yuborildi`);
       return;
     }
+    await measure(key);
+  } finally {
+    hideRoutineNotice();
+  }
+}
+
+/** Soatdan o'lchov: tugaganda (natija, xato yoki vaqt tugashi) resolve bo'ladi. */
+function measure(key: MeasureKey): Promise<void> {
+  return new Promise((resolve) => {
     logWatch(`[rutina] ${key}: o'lchash boshlandi`);
     let finished = false;
     let cancel: () => void = () => {};
@@ -120,6 +141,7 @@ function dueRoutines(now: Date): MetricKey[] {
     }
   }
   const due: MetricKey[] = [];
+  const minutes = now.getHours() * 60 + now.getMinutes();
   for (const r of routines) {
     if (!r.enabled) continue;
     const slot = slotOf(now, r.intervalMin);
@@ -128,7 +150,15 @@ function dueRoutines(now: Date): MetricKey[] {
       seen.set(r.key, { intervalMin: r.intervalMin, slot });
       changed = true;
     } else if (prev.slot !== slot) {
-      due.push(r.key);
+      // Tungi tanaffus: bo'lak boshi tanaffusda bo'lsa, bo'lak o'tkazib yuboriladi ("o'lchandi" deb belgilanadi).
+      // Shunda tanaffus tugashi bilan (07:00) eski bo'lak o'lchanmaydi, keyingi to'r vaqti kutiladi — Rejam kartasidagi
+      // "Keyingisi" va native budilnik bilan bir xil (lib/schedule.ts → routineSlots).
+      if (inQuiet(r.quiet, Math.floor(minutes / r.intervalMin) * r.intervalMin)) {
+        seen.set(r.key, { intervalMin: r.intervalMin, slot });
+        changed = true;
+      } else {
+        due.push(r.key);
+      }
     }
   }
   if (changed) saveSeen();
@@ -186,7 +216,7 @@ let task: Promise<void> | null = null;
 export function runDueRoutines(): Promise<void> {
   task ??= (async () => {
     startWatchConnection();
-    await Promise.all([loadRoutines(), loadSeen()]);
+    await Promise.all([loadRoutines(), loadSeen(), ensureSettingsLoaded().catch(() => {})]);
     const deadline = Date.now() + TASK_BUDGET_MS;
     logWatch("[rutina] fondagi vazifa boshlandi");
     while (Date.now() + WATCHDOG_MS < deadline) {

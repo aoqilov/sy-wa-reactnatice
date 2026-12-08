@@ -30,7 +30,9 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
    * "WatchRoutines" ishga tushadi (ilova yopiq bo'lsa ham). Servis bildirishnomasi rutinalarni ko'rsatadi.
    * Eski build'da va iOS'da yo'q.
    */
-  setRoutineSchedule?(routines: { key: string; intervalMin: number; enabled: boolean }[]): void;
+  setRoutineSchedule?(
+    routines: { key: string; intervalMin: number; enabled: boolean; quietOn?: boolean; quietFrom?: number; quietTo?: number }[],
+  ): void;
   /**
    * Android: oxirgi rutina o'lchovi (servis bildirishnomasidagi "Oxirgi: ..." qatori). `value` — ko'rsatiladigan qiymat
    * birliksiz ("72", "126/82"), birlikni native joriy tilda qo'shadi; `at` — ms. Eski build'da va iOS'da yo'q.

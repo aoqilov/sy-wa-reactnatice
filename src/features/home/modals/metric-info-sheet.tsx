@@ -35,7 +35,7 @@ export function MetricInfoSheet({ metric, visible, onClose }: Props) {
   const image = METRIC_IMAGES[metric.key];
 
   return (
-    <CusBottomSheet visible={visible} onClose={onClose} initialSnap="full" closeButton title={`${metric.title} haqida`}>
+    <CusBottomSheet visible={visible} onClose={onClose} initialSnap="full" closeButton title={t("metric.info.title", { title: metric.title })}>
       {/* Tepada o'lchov rasmi, pastki chap burchagida ikon. Rasmi yo'q o'lchovda: o'z rangidagi fon va katta belgi. */}
       <View style={{ height: 180, borderRadius: 16, overflow: "hidden" }}>
         {image !== undefined ? (

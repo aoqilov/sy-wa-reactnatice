@@ -28,6 +28,8 @@
           "weight_kg",
           "language",
           "timezone",
+          "step_goal",
+          "sleep_goal_min",
           "profile_completed_at"
         ],
         "properties": {
@@ -45,7 +47,65 @@
           "weight_kg": { "type": "number", "nullable": true },
           "language": { "type": "string", "enum": ["uz", "ru", "uz-Cyrl"] },
           "timezone": { "type": "string" },
-          "profile_completed_at": { "type": "integer", "nullable": true }
+          "step_goal": {
+            "type": "integer",
+            "description": "Kunlik qadam maqsadi"
+          },
+          "sleep_goal_min": {
+            "type": "integer",
+            "description": "Kunlik uyqu maqsadi, daqiqa"
+          },
+          "profile_completed_at": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Profil to‘ldirilgan vaqt: Unix vaqt, millisekund."
+          }
+        }
+      },
+      "FamilyUser": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "first_name", "last_name", "phone"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "first_name": { "type": "string", "nullable": true },
+          "last_name": { "type": "string", "nullable": true },
+          "phone": { "type": "string" }
+        }
+      },
+      "FamilyLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "direction",
+          "status",
+          "user",
+          "my_label",
+          "their_label",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "direction": { "type": "string", "enum": ["out", "in"] },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "accepted", "declined"]
+          },
+          "user": { "$ref": "#/components/schemas/FamilyUser" },
+          "my_label": { "type": "string", "nullable": true },
+          "their_label": { "type": "string", "nullable": true },
+          "created_at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "updated_at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
         }
       },
       "WatchDeviceResponse": {
@@ -89,7 +149,8 @@
           "last_connected_at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Soat oxirgi ulangan vaqt: Unix vaqt, millisekund."
           },
           "battery": {
             "type": "integer",
@@ -127,7 +188,8 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
@@ -148,30 +210,201 @@
               "body_comp"
             ]
           },
-          "value": { "type": "number" },
-          "sys": { "type": "number", "minimum": 50, "maximum": 300 },
-          "dia": { "type": "number", "minimum": 20, "maximum": 250 },
-          "pulse": { "type": "number", "minimum": 30, "maximum": 250 },
-          "risk": { "type": "string", "enum": ["LOW", "MIDDLE", "HIGH"] },
-          "uric_acid": { "type": "number", "minimum": 0 },
-          "tcho": { "type": "number", "minimum": 0 },
-          "tag": { "type": "number", "minimum": 0 },
-          "hdl": { "type": "number", "minimum": 0 },
-          "ldl": { "type": "number", "minimum": 0 },
-          "bmi": { "type": "number", "exclusiveMinimum": 0 },
-          "fat_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "muscle_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "muscle_kg": { "type": "number", "minimum": 0 },
-          "water_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "water_kg": { "type": "number", "minimum": 0 },
-          "bone_kg": { "type": "number", "minimum": 0 },
-          "bmr": { "type": "number", "minimum": 0 },
-          "fat_kg": { "type": "number", "minimum": 0 },
-          "ffm_kg": { "type": "number", "minimum": 0 },
-          "sub_fat_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "skeletal_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "protein_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "protein_kg": { "type": "number", "minimum": 0 },
+          "heart_rate_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Puls",
+            "description": "Yurak bir daqiqada necha marta urishi. Birlik: bpm. Normal: 60–100 bpm."
+          },
+          "spo2_pct": {
+            "type": "number",
+            "minimum": 70,
+            "maximum": 100,
+            "title": "Qondagi kislorod (SpO2)",
+            "description": "Qondagi gemoglobinning necha foizi kislorod tashiyapti. Birlik: %. Normal: 95–100 %."
+          },
+          "systolic_mmhg": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 300,
+            "title": "Yuqori (sistolik) bosim",
+            "description": "Yurak qisqarganda tomirlardagi bosim — “120/80” dagi birinchi son. Birlik: mmHg. Normal: ≤ 120 mmHg."
+          },
+          "diastolic_mmhg": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 250,
+            "title": "Pastki (diastolik) bosim",
+            "description": "Yurak bo‘shashganda tomirlardagi bosim — “120/80” dagi ikkinchi son. Birlik: mmHg. Normal: ≤ 80 mmHg."
+          },
+          "temperature_c": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 45,
+            "multipleOf": 0.1,
+            "title": "Tana harorati",
+            "description": "Soat teri orqali o‘lchagan tana harorati, 0.1 aniqlikda. Birlik: °C. Normal: 36.1–37.2 °C."
+          },
+          "glucose_mmol_l": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 35,
+            "title": "Qondagi shakar (glyukoza)",
+            "description": "Soat optik signal bo‘yicha taxmin qilgan glyukoza. Laboratoriya o‘lchovi emas; normal oraliq och qoringa. Birlik: mmol/L. Normal: 3.9–5.6 mmol/L."
+          },
+          "risk": {
+            "type": "string",
+            "enum": ["LOW", "MIDDLE", "HIGH"],
+            "description": "Soat bergan shakar xavfi darajasi: LOW, MIDDLE, HIGH."
+          },
+          "hrv_ms": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 300,
+            "title": "Yurak ritmi o‘zgaruvchanligi (HRV)",
+            "description": "Ketma-ket yurak urishlari orasidagi vaqt qanchalik o‘zgarishi. Yuqori qiymat odatda dam olgan holatni bildiradi; me’yor odamga qarab farq qiladi. Birlik: ms."
+          },
+          "stress_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Stress darajasi",
+            "description": "Soat HRV asosida hisoblagan 0–100 ball: 0–25 bo‘shashgan, 26–50 normal, 51–75 o‘rtacha, 76–100 yuqori. Birlik: score. Normal: 0–50 score."
+          },
+          "uric_acid_umol_l": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 1200,
+            "title": "Siydik kislotasi",
+            "description": "Qondagi siydik kislotasi. Yuqori bo‘lsa, podagra bilan bog‘liq bo‘lishi mumkin. Birlik: µmol/L. Normal: 150–420 µmol/L."
+          },
+          "total_cholesterol_mmol_l": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 20,
+            "title": "Umumiy xolesterin",
+            "description": "Qondagi barcha xolesterin miqdori. Birlik: mmol/L. Normal: ≤ 5.2 mmol/L."
+          },
+          "triglycerides_mmol_l": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 20,
+            "title": "Triglitseridlar",
+            "description": "Qondagi yog‘lar (TG). Birlik: mmol/L. Normal: ≤ 1.7 mmol/L."
+          },
+          "hdl_cholesterol_mmol_l": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 6,
+            "title": "HDL (“yaxshi”) xolesterin",
+            "description": "Yuqori zichlikdagi lipoproteinlar. Qancha yuqori bo‘lsa, shuncha yaxshi. Birlik: mmol/L. Normal: ≥ 1 mmol/L."
+          },
+          "ldl_cholesterol_mmol_l": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 15,
+            "title": "LDL (“yomon”) xolesterin",
+            "description": "Past zichlikdagi lipoproteinlar. Yuqori bo‘lsa, tomirlar uchun xavfli. Birlik: mmol/L. Normal: ≤ 3.4 mmol/L."
+          },
+          "bmi": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 100,
+            "title": "Tana massasi indeksi (BMI)",
+            "description": "Vazn (kg) / bo‘y (m)². Vazn bo‘yga mosligining umumiy ko‘rsatkichi. Birlik: kg/m². Normal: 18.5–24.9 kg/m²."
+          },
+          "body_fat_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Yog‘ ulushi",
+            "description": "Tana vaznining necha foizi yog‘. Me’yor yosh va jinsga bog‘liq. Birlik: %."
+          },
+          "body_fat_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Yog‘ massasi",
+            "description": "Tanadagi yog‘ning umumiy massasi. Birlik: kg."
+          },
+          "subcutaneous_fat_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Teri osti yog‘i",
+            "description": "Teri ostidagi yog‘ning tana vazniga nisbati. Me’yor jinsga bog‘liq. Birlik: %."
+          },
+          "muscle_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Mushak ulushi",
+            "description": "Tana vaznining necha foizi mushak. Birlik: %."
+          },
+          "muscle_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Mushak massasi",
+            "description": "Barcha mushaklarning umumiy massasi. Birlik: kg."
+          },
+          "skeletal_muscle_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Skelet mushaklari",
+            "description": "Harakatlantiruvchi (skelet) mushaklarning tana vazniga nisbati. Birlik: %."
+          },
+          "fat_free_mass_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Yog‘siz massa",
+            "description": "Tana vaznidan yog‘ massasi ayirilgandagi qolgan qism. Birlik: kg."
+          },
+          "body_water_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Suv ulushi",
+            "description": "Tana vaznining necha foizi suv. Me’yor jinsga bog‘liq. Birlik: %."
+          },
+          "body_water_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Suv massasi",
+            "description": "Tanadagi suvning umumiy massasi. Birlik: kg."
+          },
+          "protein_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Oqsil ulushi",
+            "description": "Tana vaznining necha foizi oqsil. Birlik: %. Normal: 16–20 %."
+          },
+          "protein_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Oqsil massasi",
+            "description": "Tanadagi oqsilning umumiy massasi. Birlik: kg."
+          },
+          "bone_mass_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Suyak massasi",
+            "description": "Suyaklardagi mineral moddalar massasi. Birlik: kg."
+          },
+          "basal_metabolic_rate_kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "title": "Asosiy almashinuv (BMR)",
+            "description": "To‘liq tinch holatda tana bir sutkada sarflaydigan energiya. Birlik: kcal."
+          },
           "server_time": {
             "type": "integer",
             "minimum": 0,
@@ -182,7 +415,7 @@
       "MeasurementInput_pulse": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "source", "at", "value"],
+        "required": ["id", "kind", "source", "at", "heart_rate_bpm"],
         "properties": {
           "id": {
             "type": "string",
@@ -194,20 +427,27 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["pulse"] },
-          "value": { "type": "number", "minimum": 30, "maximum": 250 }
+          "heart_rate_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Puls",
+            "description": "Yurak bir daqiqada necha marta urishi. Birlik: bpm. Normal: 60–100 bpm."
+          }
         }
       },
       "MeasurementInput_oxygen": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "source", "at", "value"],
+        "required": ["id", "kind", "source", "at", "spo2_pct"],
         "properties": {
           "id": {
             "type": "string",
@@ -219,20 +459,34 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["oxygen"] },
-          "value": { "type": "number", "minimum": 70, "maximum": 100 }
+          "spo2_pct": {
+            "type": "number",
+            "minimum": 70,
+            "maximum": 100,
+            "title": "Qondagi kislorod (SpO2)",
+            "description": "Qondagi gemoglobinning necha foizi kislorod tashiyapti. Birlik: %. Normal: 95–100 %."
+          }
         }
       },
       "MeasurementInput_pressure_pump": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "source", "at", "sys", "dia"],
+        "required": [
+          "id",
+          "kind",
+          "source",
+          "at",
+          "systolic_mmhg",
+          "diastolic_mmhg"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -244,22 +498,41 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["pressure_pump"] },
-          "sys": { "type": "number", "minimum": 50, "maximum": 300 },
-          "dia": { "type": "number", "minimum": 20, "maximum": 250 },
-          "pulse": { "type": "number", "minimum": 30, "maximum": 250 }
+          "systolic_mmhg": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 300,
+            "title": "Yuqori (sistolik) bosim",
+            "description": "Yurak qisqarganda tomirlardagi bosim — “120/80” dagi birinchi son. Birlik: mmHg. Normal: ≤ 120 mmHg."
+          },
+          "diastolic_mmhg": {
+            "type": "number",
+            "minimum": 20,
+            "maximum": 250,
+            "title": "Pastki (diastolik) bosim",
+            "description": "Yurak bo‘shashganda tomirlardagi bosim — “120/80” dagi ikkinchi son. Birlik: mmHg. Normal: ≤ 80 mmHg."
+          },
+          "heart_rate_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Puls",
+            "description": "Yurak bir daqiqada necha marta urishi. Birlik: bpm. Normal: 60–100 bpm."
+          }
         }
       },
       "MeasurementInput_temperature": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "source", "at", "value"],
+        "required": ["id", "kind", "source", "at", "temperature_c"],
         "properties": {
           "id": {
             "type": "string",
@@ -271,25 +544,28 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["temperature"] },
-          "value": {
+          "temperature_c": {
             "type": "number",
             "minimum": 30,
             "maximum": 45,
-            "multipleOf": 0.1
+            "multipleOf": 0.1,
+            "title": "Tana harorati",
+            "description": "Soat teri orqali o‘lchagan tana harorati, 0.1 aniqlikda. Birlik: °C. Normal: 36.1–37.2 °C."
           }
         }
       },
       "MeasurementInput_sugar": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "source", "at", "value"],
+        "required": ["id", "kind", "source", "at", "glucose_mmol_l"],
         "properties": {
           "id": {
             "type": "string",
@@ -301,21 +577,32 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["sugar"] },
-          "value": { "type": "number", "minimum": 1, "maximum": 35 },
-          "risk": { "type": "string", "enum": ["LOW", "MIDDLE", "HIGH"] }
+          "glucose_mmol_l": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 35,
+            "title": "Qondagi shakar (glyukoza)",
+            "description": "Soat optik signal bo‘yicha taxmin qilgan glyukoza. Laboratoriya o‘lchovi emas; normal oraliq och qoringa. Birlik: mmol/L. Normal: 3.9–5.6 mmol/L."
+          },
+          "risk": {
+            "type": "string",
+            "enum": ["LOW", "MIDDLE", "HIGH"],
+            "description": "Soat bergan shakar xavfi darajasi: LOW, MIDDLE, HIGH."
+          }
         }
       },
       "MeasurementInput_hrv": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "source", "at", "value"],
+        "required": ["id", "kind", "source", "at", "hrv_ms"],
         "properties": {
           "id": {
             "type": "string",
@@ -327,20 +614,27 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["hrv"] },
-          "value": { "type": "number", "minimum": 5, "maximum": 300 }
+          "hrv_ms": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 300,
+            "title": "Yurak ritmi o‘zgaruvchanligi (HRV)",
+            "description": "Ketma-ket yurak urishlari orasidagi vaqt qanchalik o‘zgarishi. Yuqori qiymat odatda dam olgan holatni bildiradi; me’yor odamga qarab farq qiladi. Birlik: ms."
+          }
         }
       },
       "MeasurementInput_stress": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "source", "at", "value"],
+        "required": ["id", "kind", "source", "at", "stress_score"],
         "properties": {
           "id": {
             "type": "string",
@@ -352,14 +646,21 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["stress"] },
-          "value": { "type": "number", "minimum": 0, "maximum": 100 }
+          "stress_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Stress darajasi",
+            "description": "Soat HRV asosida hisoblagan 0–100 ball: 0–25 bo‘shashgan, 26–50 normal, 51–75 o‘rtacha, 76–100 yuqori. Birlik: score. Normal: 0–50 score."
+          }
         }
       },
       "MeasurementInput_blood": {
@@ -370,11 +671,11 @@
           "kind",
           "source",
           "at",
-          "uric_acid",
-          "tcho",
-          "tag",
-          "hdl",
-          "ldl"
+          "uric_acid_umol_l",
+          "total_cholesterol_mmol_l",
+          "triglycerides_mmol_l",
+          "hdl_cholesterol_mmol_l",
+          "ldl_cholesterol_mmol_l"
         ],
         "properties": {
           "id": {
@@ -387,24 +688,55 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["blood"] },
-          "uric_acid": { "type": "number", "minimum": 0 },
-          "tcho": { "type": "number", "minimum": 0 },
-          "tag": { "type": "number", "minimum": 0 },
-          "hdl": { "type": "number", "minimum": 0 },
-          "ldl": { "type": "number", "minimum": 0 }
+          "uric_acid_umol_l": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 1200,
+            "title": "Siydik kislotasi",
+            "description": "Qondagi siydik kislotasi. Yuqori bo‘lsa, podagra bilan bog‘liq bo‘lishi mumkin. Birlik: µmol/L. Normal: 150–420 µmol/L."
+          },
+          "total_cholesterol_mmol_l": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 20,
+            "title": "Umumiy xolesterin",
+            "description": "Qondagi barcha xolesterin miqdori. Birlik: mmol/L. Normal: ≤ 5.2 mmol/L."
+          },
+          "triglycerides_mmol_l": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 20,
+            "title": "Triglitseridlar",
+            "description": "Qondagi yog‘lar (TG). Birlik: mmol/L. Normal: ≤ 1.7 mmol/L."
+          },
+          "hdl_cholesterol_mmol_l": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 6,
+            "title": "HDL (“yaxshi”) xolesterin",
+            "description": "Yuqori zichlikdagi lipoproteinlar. Qancha yuqori bo‘lsa, shuncha yaxshi. Birlik: mmol/L. Normal: ≥ 1 mmol/L."
+          },
+          "ldl_cholesterol_mmol_l": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 15,
+            "title": "LDL (“yomon”) xolesterin",
+            "description": "Past zichlikdagi lipoproteinlar. Yuqori bo‘lsa, tomirlar uchun xavfli. Birlik: mmol/L. Normal: ≤ 3.4 mmol/L."
+          }
         }
       },
       "MeasurementInput_body_comp": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "source", "at", "bmi", "fat_pct"],
+        "required": ["id", "kind", "source", "at", "bmi", "body_fat_pct"],
         "properties": {
           "id": {
             "type": "string",
@@ -416,27 +748,112 @@
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "O‘lchov vaqti: Unix vaqt, millisekund (UTC)."
           },
           "watch_device_id": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
           },
           "kind": { "type": "string", "enum": ["body_comp"] },
-          "bmi": { "type": "number", "exclusiveMinimum": 0 },
-          "fat_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "muscle_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "muscle_kg": { "type": "number", "minimum": 0 },
-          "water_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "water_kg": { "type": "number", "minimum": 0 },
-          "bone_kg": { "type": "number", "minimum": 0 },
-          "bmr": { "type": "number", "minimum": 0 },
-          "fat_kg": { "type": "number", "minimum": 0 },
-          "ffm_kg": { "type": "number", "minimum": 0 },
-          "sub_fat_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "skeletal_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "protein_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "protein_kg": { "type": "number", "minimum": 0 }
+          "bmi": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 100,
+            "title": "Tana massasi indeksi (BMI)",
+            "description": "Vazn (kg) / bo‘y (m)². Vazn bo‘yga mosligining umumiy ko‘rsatkichi. Birlik: kg/m². Normal: 18.5–24.9 kg/m²."
+          },
+          "body_fat_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Yog‘ ulushi",
+            "description": "Tana vaznining necha foizi yog‘. Me’yor yosh va jinsga bog‘liq. Birlik: %."
+          },
+          "body_fat_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Yog‘ massasi",
+            "description": "Tanadagi yog‘ning umumiy massasi. Birlik: kg."
+          },
+          "subcutaneous_fat_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Teri osti yog‘i",
+            "description": "Teri ostidagi yog‘ning tana vazniga nisbati. Me’yor jinsga bog‘liq. Birlik: %."
+          },
+          "muscle_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Mushak ulushi",
+            "description": "Tana vaznining necha foizi mushak. Birlik: %."
+          },
+          "muscle_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Mushak massasi",
+            "description": "Barcha mushaklarning umumiy massasi. Birlik: kg."
+          },
+          "skeletal_muscle_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Skelet mushaklari",
+            "description": "Harakatlantiruvchi (skelet) mushaklarning tana vazniga nisbati. Birlik: %."
+          },
+          "fat_free_mass_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Yog‘siz massa",
+            "description": "Tana vaznidan yog‘ massasi ayirilgandagi qolgan qism. Birlik: kg."
+          },
+          "body_water_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Suv ulushi",
+            "description": "Tana vaznining necha foizi suv. Me’yor jinsga bog‘liq. Birlik: %."
+          },
+          "body_water_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Suv massasi",
+            "description": "Tanadagi suvning umumiy massasi. Birlik: kg."
+          },
+          "protein_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Oqsil ulushi",
+            "description": "Tana vaznining necha foizi oqsil. Birlik: %. Normal: 16–20 %."
+          },
+          "protein_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Oqsil massasi",
+            "description": "Tanadagi oqsilning umumiy massasi. Birlik: kg."
+          },
+          "bone_mass_kg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Suyak massasi",
+            "description": "Suyaklardagi mineral moddalar massasi. Birlik: kg."
+          },
+          "basal_metabolic_rate_kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "title": "Asosiy almashinuv (BMR)",
+            "description": "To‘liq tinch holatda tana bir sutkada sarflaydigan energiya. Birlik: kcal."
+          }
         }
       },
       "EcgInput": {
@@ -446,9 +863,9 @@
           "id",
           "at",
           "duration_s",
-          "value",
-          "contact_pct",
-          "lead_offs",
+          "heart_rate_bpm",
+          "skin_contact_pct",
+          "finger_lift_count",
           "trace",
           "device"
         ],
@@ -457,12 +874,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256,
-            "pattern": "\\S"
+            "pattern": "\\S",
+            "description": "Client yaratgan yozuv ID si; qayta yuborilsa dublikat yaratilmaydi."
           },
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Yozuv boshlangan vaqt, UTC Unix ms."
           },
           "watch_device_id": {
             "type": "string",
@@ -471,38 +890,105 @@
           "duration_s": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "maximum": 180
+            "maximum": 180,
+            "title": "Yozuv davomiyligi",
+            "description": "EKG yozuvi necha soniya davom etgani. Birlik: s."
           },
-          "value": { "type": "number", "minimum": 30, "maximum": 250 },
-          "hr_min": { "type": "number", "minimum": 30, "maximum": 250 },
-          "hr_max": { "type": "number", "minimum": 30, "maximum": 250 },
-          "rr": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "qt": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "qtc": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "hrv": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "br": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "contact_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "lead_offs": {
+          "heart_rate_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Puls",
+            "description": "Yurak bir daqiqada necha marta urishi. Birlik: bpm. Normal: 60–100 bpm."
+          },
+          "heart_rate_min_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Eng past puls",
+            "description": "EKG yozuvi davomidagi eng past puls. Birlik: bpm."
+          },
+          "heart_rate_max_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Eng yuqori puls",
+            "description": "EKG yozuvi davomidagi eng yuqori puls. Birlik: bpm."
+          },
+          "rr_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 2500,
+            "title": "RR interval",
+            "description": "Ikki ketma-ket yurak urishi (R cho‘qqilari) orasidagi o‘rtacha vaqt. 60000 / rr_interval_ms = puls. Birlik: ms. Normal: 600–1000 ms."
+          },
+          "qt_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 700,
+            "title": "QT interval",
+            "description": "Yurak qorinchalarining qisqarib, qayta tiklanishiga ketgan vaqt. Pulsga bog‘liq, shuning uchun odatda QTc bilan baholanadi. Birlik: ms."
+          },
+          "qtc_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 700,
+            "title": "Tuzatilgan QT (QTc)",
+            "description": "Pulsga qarab tuzatilgan QT interval — turli pulsdagi yozuvlarni solishtirish mumkin. Uzun QTc ritm buzilishi xavfini bildirishi mumkin. Birlik: ms. Normal: 350–450 ms."
+          },
+          "hrv_ms": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 300,
+            "title": "Yurak ritmi o‘zgaruvchanligi (HRV)",
+            "description": "Ketma-ket yurak urishlari orasidagi vaqt qanchalik o‘zgarishi. Yuqori qiymat odatda dam olgan holatni bildiradi; me’yor odamga qarab farq qiladi. Birlik: ms."
+          },
+          "breathing_rate_per_min": {
+            "type": "number",
+            "minimum": 4,
+            "maximum": 60,
+            "title": "Nafas soni",
+            "description": "EKG signalidan taxmin qilingan bir daqiqadagi nafaslar soni. Birlik: breaths/min. Normal: 12–20 breaths/min."
+          },
+          "skin_contact_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Elektrod bilan aloqa",
+            "description": "Yozuv vaqtining necha foizida barmoq soat elektrodiga tegib turgani. Past bo‘lsa, yozuv sifati past. Birlik: %. Normal: ≥ 90 %."
+          },
+          "finger_lift_count": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "title": "Barmoq ko‘tarilishlari",
+            "description": "Yozuv davomida barmoq elektroddan necha marta ko‘tarilgani. 0 — eng yaxshi. Birlik: count. Normal: ≤ 0 count."
           },
           "trace": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["rate", "samples"],
+            "required": ["sample_rate_hz", "samples"],
+            "title": "EKG to‘lqini",
+            "description": "Elektroddan olingan xom signal: samples[i] vaqti = at + i / sample_rate_hz * 1000 ms.",
             "properties": {
-              "rate": {
+              "sample_rate_hz": {
                 "type": "number",
                 "exclusiveMinimum": 0,
-                "maximum": 2000
+                "maximum": 2000,
+                "title": "Namuna chastotasi",
+                "description": "Bir soniyadagi nuqtalar soni. Birlik: Hz."
               },
-              "unit": { "type": "string", "enum": ["mv", "raw", "unknown"] },
+              "unit": {
+                "type": "string",
+                "enum": ["mv", "raw", "unknown"],
+                "description": "samples birligi: mv — millivolt, raw — soatning xom ADC qiymati, unknown — noma’lum. Server o‘girmaydi."
+              },
               "samples": {
                 "type": "array",
                 "minItems": 2,
                 "maxItems": 360000,
-                "items": { "type": "number" }
+                "items": { "type": "number" },
+                "description": "Signal nuqtalari, vaqt tartibida."
               }
             }
           },
@@ -510,6 +996,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["model", "firmware", "address"],
+            "description": "Yozuv qilingan soat.",
             "properties": {
               "model": { "type": "string", "nullable": true, "maxLength": 128 },
               "firmware": {
@@ -520,7 +1007,8 @@
               "address": {
                 "type": "string",
                 "nullable": true,
-                "maxLength": 128
+                "maxLength": 128,
+                "description": "Soatning Bluetooth MAC manzili."
               }
             }
           }
@@ -533,13 +1021,13 @@
           "id",
           "at",
           "duration_s",
-          "value",
-          "contact_pct",
-          "lead_offs",
+          "heart_rate_bpm",
+          "skin_contact_pct",
+          "finger_lift_count",
           "device",
           "watch_device_id",
           "server_time",
-          "trace_rate",
+          "sample_rate_hz",
           "trace_unit",
           "sample_count",
           "has_trace"
@@ -549,12 +1037,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256,
-            "pattern": "\\S"
+            "pattern": "\\S",
+            "description": "Client yaratgan yozuv ID si; qayta yuborilsa dublikat yaratilmaydi."
           },
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Yozuv boshlangan vaqt, UTC Unix ms."
           },
           "watch_device_id": {
             "type": "string",
@@ -564,26 +1054,85 @@
           "duration_s": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "maximum": 180
+            "maximum": 180,
+            "title": "Yozuv davomiyligi",
+            "description": "EKG yozuvi necha soniya davom etgani. Birlik: s."
           },
-          "value": { "type": "number", "minimum": 30, "maximum": 250 },
-          "hr_min": { "type": "number", "minimum": 30, "maximum": 250 },
-          "hr_max": { "type": "number", "minimum": 30, "maximum": 250 },
-          "rr": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "qt": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "qtc": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "hrv": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "br": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "contact_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "lead_offs": {
+          "heart_rate_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Puls",
+            "description": "Yurak bir daqiqada necha marta urishi. Birlik: bpm. Normal: 60–100 bpm."
+          },
+          "heart_rate_min_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Eng past puls",
+            "description": "EKG yozuvi davomidagi eng past puls. Birlik: bpm."
+          },
+          "heart_rate_max_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Eng yuqori puls",
+            "description": "EKG yozuvi davomidagi eng yuqori puls. Birlik: bpm."
+          },
+          "rr_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 2500,
+            "title": "RR interval",
+            "description": "Ikki ketma-ket yurak urishi (R cho‘qqilari) orasidagi o‘rtacha vaqt. 60000 / rr_interval_ms = puls. Birlik: ms. Normal: 600–1000 ms."
+          },
+          "qt_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 700,
+            "title": "QT interval",
+            "description": "Yurak qorinchalarining qisqarib, qayta tiklanishiga ketgan vaqt. Pulsga bog‘liq, shuning uchun odatda QTc bilan baholanadi. Birlik: ms."
+          },
+          "qtc_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 700,
+            "title": "Tuzatilgan QT (QTc)",
+            "description": "Pulsga qarab tuzatilgan QT interval — turli pulsdagi yozuvlarni solishtirish mumkin. Uzun QTc ritm buzilishi xavfini bildirishi mumkin. Birlik: ms. Normal: 350–450 ms."
+          },
+          "hrv_ms": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 300,
+            "title": "Yurak ritmi o‘zgaruvchanligi (HRV)",
+            "description": "Ketma-ket yurak urishlari orasidagi vaqt qanchalik o‘zgarishi. Yuqori qiymat odatda dam olgan holatni bildiradi; me’yor odamga qarab farq qiladi. Birlik: ms."
+          },
+          "breathing_rate_per_min": {
+            "type": "number",
+            "minimum": 4,
+            "maximum": 60,
+            "title": "Nafas soni",
+            "description": "EKG signalidan taxmin qilingan bir daqiqadagi nafaslar soni. Birlik: breaths/min. Normal: 12–20 breaths/min."
+          },
+          "skin_contact_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Elektrod bilan aloqa",
+            "description": "Yozuv vaqtining necha foizida barmoq soat elektrodiga tegib turgani. Past bo‘lsa, yozuv sifati past. Birlik: %. Normal: ≥ 90 %."
+          },
+          "finger_lift_count": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "title": "Barmoq ko‘tarilishlari",
+            "description": "Yozuv davomida barmoq elektroddan necha marta ko‘tarilgani. 0 — eng yaxshi. Birlik: count. Normal: ≤ 0 count."
           },
           "device": {
             "type": "object",
             "additionalProperties": false,
             "required": ["model", "firmware", "address"],
+            "description": "Yozuv qilingan soat.",
             "properties": {
               "model": { "type": "string", "nullable": true, "maxLength": 128 },
               "firmware": {
@@ -594,19 +1143,38 @@
               "address": {
                 "type": "string",
                 "nullable": true,
-                "maxLength": 128
+                "maxLength": 128,
+                "description": "Soatning Bluetooth MAC manzili."
               }
             }
           },
           "server_time": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Shu versiya serverda saqlangan vaqt. Aniq versiya to‘lqini uchun detail querysiga yuboriladi."
           },
-          "trace_rate": { "type": "number" },
-          "trace_unit": { "type": "string", "enum": ["mv", "raw", "unknown"] },
-          "sample_count": { "type": "integer" },
-          "has_trace": { "type": "boolean", "enum": [true] }
+          "sample_rate_hz": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 2000,
+            "title": "Namuna chastotasi",
+            "description": "Bir soniyadagi nuqtalar soni. Birlik: Hz."
+          },
+          "trace_unit": {
+            "type": "string",
+            "enum": ["mv", "raw", "unknown"],
+            "description": "samples birligi: mv — millivolt, raw — soatning xom ADC qiymati, unknown — noma’lum. Server o‘girmaydi."
+          },
+          "sample_count": {
+            "type": "integer",
+            "description": "To‘lqindagi nuqtalar soni (samples.length)."
+          },
+          "has_trace": {
+            "type": "boolean",
+            "description": "To‘lqin detail endpointidan olinadi.",
+            "enum": [true]
+          }
         }
       },
       "EcgDetail": {
@@ -616,13 +1184,13 @@
           "id",
           "at",
           "duration_s",
-          "value",
-          "contact_pct",
-          "lead_offs",
+          "heart_rate_bpm",
+          "skin_contact_pct",
+          "finger_lift_count",
           "device",
           "watch_device_id",
           "server_time",
-          "trace_rate",
+          "sample_rate_hz",
           "trace_unit",
           "sample_count",
           "has_trace",
@@ -633,12 +1201,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256,
-            "pattern": "\\S"
+            "pattern": "\\S",
+            "description": "Client yaratgan yozuv ID si; qayta yuborilsa dublikat yaratilmaydi."
           },
           "at": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Yozuv boshlangan vaqt, UTC Unix ms."
           },
           "watch_device_id": {
             "type": "string",
@@ -648,26 +1218,85 @@
           "duration_s": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "maximum": 180
+            "maximum": 180,
+            "title": "Yozuv davomiyligi",
+            "description": "EKG yozuvi necha soniya davom etgani. Birlik: s."
           },
-          "value": { "type": "number", "minimum": 30, "maximum": 250 },
-          "hr_min": { "type": "number", "minimum": 30, "maximum": 250 },
-          "hr_max": { "type": "number", "minimum": 30, "maximum": 250 },
-          "rr": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "qt": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "qtc": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "hrv": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "br": { "type": "number", "minimum": 0, "maximum": 1000000000 },
-          "contact_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-          "lead_offs": {
+          "heart_rate_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Puls",
+            "description": "Yurak bir daqiqada necha marta urishi. Birlik: bpm. Normal: 60–100 bpm."
+          },
+          "heart_rate_min_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Eng past puls",
+            "description": "EKG yozuvi davomidagi eng past puls. Birlik: bpm."
+          },
+          "heart_rate_max_bpm": {
+            "type": "number",
+            "minimum": 30,
+            "maximum": 250,
+            "title": "Eng yuqori puls",
+            "description": "EKG yozuvi davomidagi eng yuqori puls. Birlik: bpm."
+          },
+          "rr_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 2500,
+            "title": "RR interval",
+            "description": "Ikki ketma-ket yurak urishi (R cho‘qqilari) orasidagi o‘rtacha vaqt. 60000 / rr_interval_ms = puls. Birlik: ms. Normal: 600–1000 ms."
+          },
+          "qt_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 700,
+            "title": "QT interval",
+            "description": "Yurak qorinchalarining qisqarib, qayta tiklanishiga ketgan vaqt. Pulsga bog‘liq, shuning uchun odatda QTc bilan baholanadi. Birlik: ms."
+          },
+          "qtc_interval_ms": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 700,
+            "title": "Tuzatilgan QT (QTc)",
+            "description": "Pulsga qarab tuzatilgan QT interval — turli pulsdagi yozuvlarni solishtirish mumkin. Uzun QTc ritm buzilishi xavfini bildirishi mumkin. Birlik: ms. Normal: 350–450 ms."
+          },
+          "hrv_ms": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 300,
+            "title": "Yurak ritmi o‘zgaruvchanligi (HRV)",
+            "description": "Ketma-ket yurak urishlari orasidagi vaqt qanchalik o‘zgarishi. Yuqori qiymat odatda dam olgan holatni bildiradi; me’yor odamga qarab farq qiladi. Birlik: ms."
+          },
+          "breathing_rate_per_min": {
+            "type": "number",
+            "minimum": 4,
+            "maximum": 60,
+            "title": "Nafas soni",
+            "description": "EKG signalidan taxmin qilingan bir daqiqadagi nafaslar soni. Birlik: breaths/min. Normal: 12–20 breaths/min."
+          },
+          "skin_contact_pct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Elektrod bilan aloqa",
+            "description": "Yozuv vaqtining necha foizida barmoq soat elektrodiga tegib turgani. Past bo‘lsa, yozuv sifati past. Birlik: %. Normal: ≥ 90 %."
+          },
+          "finger_lift_count": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 2147483647
+            "maximum": 2147483647,
+            "title": "Barmoq ko‘tarilishlari",
+            "description": "Yozuv davomida barmoq elektroddan necha marta ko‘tarilgani. 0 — eng yaxshi. Birlik: count. Normal: ≤ 0 count."
           },
           "device": {
             "type": "object",
             "additionalProperties": false,
             "required": ["model", "firmware", "address"],
+            "description": "Yozuv qilingan soat.",
             "properties": {
               "model": { "type": "string", "nullable": true, "maxLength": 128 },
               "firmware": {
@@ -678,37 +1307,557 @@
               "address": {
                 "type": "string",
                 "nullable": true,
-                "maxLength": 128
+                "maxLength": 128,
+                "description": "Soatning Bluetooth MAC manzili."
               }
             }
           },
           "server_time": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Shu versiya serverda saqlangan vaqt. Aniq versiya to‘lqini uchun detail querysiga yuboriladi."
           },
-          "trace_rate": { "type": "number" },
-          "trace_unit": { "type": "string", "enum": ["mv", "raw", "unknown"] },
-          "sample_count": { "type": "integer" },
-          "has_trace": { "type": "boolean", "enum": [true] },
+          "sample_rate_hz": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 2000,
+            "title": "Namuna chastotasi",
+            "description": "Bir soniyadagi nuqtalar soni. Birlik: Hz."
+          },
+          "trace_unit": {
+            "type": "string",
+            "enum": ["mv", "raw", "unknown"],
+            "description": "samples birligi: mv — millivolt, raw — soatning xom ADC qiymati, unknown — noma’lum. Server o‘girmaydi."
+          },
+          "sample_count": {
+            "type": "integer",
+            "description": "To‘lqindagi nuqtalar soni (samples.length)."
+          },
+          "has_trace": {
+            "type": "boolean",
+            "description": "To‘lqin detail endpointidan olinadi.",
+            "enum": [true]
+          },
           "trace": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["rate", "unit", "samples"],
+            "required": ["sample_rate_hz", "unit", "samples"],
+            "title": "EKG to‘lqini",
+            "description": "Elektroddan olingan xom signal: samples[i] vaqti = at + i / sample_rate_hz * 1000 ms.",
             "properties": {
-              "rate": {
+              "sample_rate_hz": {
                 "type": "number",
                 "exclusiveMinimum": 0,
-                "maximum": 2000
+                "maximum": 2000,
+                "title": "Namuna chastotasi",
+                "description": "Bir soniyadagi nuqtalar soni. Birlik: Hz."
               },
-              "unit": { "type": "string", "enum": ["mv", "raw", "unknown"] },
+              "unit": {
+                "type": "string",
+                "enum": ["mv", "raw", "unknown"],
+                "description": "samples birligi: mv — millivolt, raw — soatning xom ADC qiymati, unknown — noma’lum. Server o‘girmaydi."
+              },
               "samples": {
                 "type": "array",
                 "minItems": 2,
                 "maxItems": 360000,
-                "items": { "type": "number" }
+                "items": { "type": "number" },
+                "description": "Signal nuqtalari, vaqt tartibida."
               }
             }
+          }
+        }
+      },
+      "StepsDayInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "day",
+          "step_count",
+          "calories_kcal",
+          "distance_km",
+          "steps_per_30min"
+        ],
+        "description": "Bitta kunning qadamlari. Server har bir maydon bo‘yicha maksimumni saqlaydi. Eski input nomlari ham qabul qilinadi: steps → step_count, kcal → calories_kcal, km → distance_km, slots → steps_per_30min. Ikki nom birga berilsa qiymatlari teng bo‘lishi shart. Javoblar API nomlarida.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "steps-YYYY-MM-DD; day bilan mos bo‘lishi shart."
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Telefonning mahalliy sanasi, YYYY-MM-DD."
+          },
+          "watch_device_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "PUT /watch/device qaytargan id."
+          },
+          "step_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "title": "Qadamlar",
+            "description": "Kun davomida qo‘yilgan qadamlar soni. Birlik: count. Normal: ≥ 7000 count."
+          },
+          "calories_kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20000,
+            "title": "Sarflangan kaloriya",
+            "description": "Harakat bilan sarflangan energiya (soat hisobi). Birlik: kcal."
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 300,
+            "title": "Masofa",
+            "description": "Qadamlar bo‘yicha bosib o‘tilgan masofa. Birlik: km."
+          },
+          "steps_per_30min": {
+            "type": "array",
+            "minItems": 48,
+            "maxItems": 48,
+            "items": { "type": "integer", "minimum": 0, "maximum": 30000 },
+            "title": "30 daqiqalik qadamlar",
+            "description": "Aynan 48 ta: [0] = 00:00–00:30, [1] = 00:30–01:00, ... [47] = 23:30–24:00. step_count har doim ham yig‘indiga teng emas."
+          }
+        }
+      },
+      "SleepInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "night",
+          "down_at",
+          "up_at",
+          "total_sleep_min",
+          "deep_sleep_min",
+          "light_sleep_min",
+          "rem_sleep_min",
+          "awake_min",
+          "wake_count",
+          "quality_score",
+          "precise",
+          "stages"
+        ],
+        "description": "Bitta uyqu bo‘lagi, bir xil id qayta kelsa almashtiriladi. Eski input nomlari ham qabul qilinadi: total_min/deep_min/light_min/rem_min, quality, insomnia_times, first_deep_min va scores.deep/efficiency/fall_asleep/time/get_up/insomnia. Ikki nom birga berilsa qiymatlari teng bo‘lishi shart. Javoblar API nomlarida. precise: false bo‘lsa scores taqiqlanadi, rem_sleep_min = 0 va REM bosqichi bo‘lmasligi kerak.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "\\S",
+            "description": "sleep-<down_at>. Bo‘lak uchun barqaror bo‘lishi kerak."
+          },
+          "night": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Uyg‘ongan kun, telefonning mahalliy sanasi, YYYY-MM-DD. Kechalarga guruhlash shu bo‘yicha."
+          },
+          "watch_device_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "description": "PUT /watch/device qaytargan id."
+          },
+          "down_at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Uxlagan vaqt, Unix ms."
+          },
+          "up_at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Uyg‘ongan vaqt, Unix ms. up_at > down_at, farq ko‘pi bilan 20 soat."
+          },
+          "total_sleep_min": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1200,
+            "title": "Umumiy uyqu",
+            "description": "Bo‘lakdagi uyqu davomiyligi. Birlik: min. Normal: 420–540 min."
+          },
+          "deep_sleep_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "title": "Chuqur uyqu",
+            "description": "Chuqur uyqu: tana tiklanadigan bosqich. Birlik: min."
+          },
+          "light_sleep_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "title": "Yengil uyqu",
+            "description": "Yengil uyqu bosqichi. Birlik: min."
+          },
+          "rem_sleep_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "title": "REM uyqu",
+            "description": "Tez ko‘z harakati bosqichi (tush ko‘riladi). Faqat “aniq uyqu” rejimida o‘lchanadi, aks holda 0. Birlik: min."
+          },
+          "awake_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "title": "Uyg‘oq vaqt",
+            "description": "Uyqu bo‘lagi ichida uyg‘oq bo‘lingan vaqt. Birlik: min."
+          },
+          "wake_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Uyg‘onishlar",
+            "description": "Uyqu davomida necha marta uyg‘onilgan. Birlik: count."
+          },
+          "quality_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "title": "Uyqu sifati",
+            "description": "Soatning xom bahosi; shkala soat modeliga bog‘liq. Birlik: score."
+          },
+          "precise": {
+            "type": "boolean",
+            "description": "Soat “aniq uyqu” rejimida o‘lchaganmi. REM va scores faqat shunda bo‘ladi."
+          },
+          "stages": {
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Gipnogramma",
+            "description": "Uyqu bosqichlari vaqt bo‘yicha. from_min/to_min — down_at dan boshlab daqiqa.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["stage", "from_min", "to_min"],
+              "properties": {
+                "stage": {
+                  "type": "string",
+                  "enum": ["deep", "light", "rem", "awake"],
+                  "description": "deep — chuqur, light — yengil, rem — REM, awake — uyg‘oq."
+                },
+                "from_min": { "type": "number", "minimum": 0, "maximum": 1200 },
+                "to_min": { "type": "number", "minimum": 0, "maximum": 1200 }
+              }
+            }
+          },
+          "scores": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Soatning qism baholari (0–1000), faqat precise: true da.",
+            "properties": {
+              "deep_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Chuqur uyqu bahosi."
+              },
+              "efficiency_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uyqu samaradorligi bahosi."
+              },
+              "fall_asleep_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uxlab qolish tezligi bahosi."
+              },
+              "duration_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uyqu davomiyligi bahosi."
+              },
+              "get_up_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uyg‘onish bahosi."
+              },
+              "insomnia_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uyqusizlik bahosi (yuqori — yaxshi)."
+              }
+            }
+          },
+          "insomnia_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Uyqusizlik holatlari soni."
+          },
+          "first_deep_sleep_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "description": "down_at dan birinchi chuqur uyqugacha daqiqa."
+          }
+        }
+      },
+      "StepsDayResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "day",
+          "step_count",
+          "calories_kcal",
+          "distance_km",
+          "steps_per_30min",
+          "watch_device_id",
+          "server_time"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "steps-YYYY-MM-DD; day bilan mos bo‘lishi shart."
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Telefonning mahalliy sanasi, YYYY-MM-DD."
+          },
+          "step_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "title": "Qadamlar",
+            "description": "Kun davomida qo‘yilgan qadamlar soni. Birlik: count. Normal: ≥ 7000 count."
+          },
+          "calories_kcal": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20000,
+            "title": "Sarflangan kaloriya",
+            "description": "Harakat bilan sarflangan energiya (soat hisobi). Birlik: kcal."
+          },
+          "distance_km": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 300,
+            "title": "Masofa",
+            "description": "Qadamlar bo‘yicha bosib o‘tilgan masofa. Birlik: km."
+          },
+          "steps_per_30min": {
+            "type": "array",
+            "minItems": 48,
+            "maxItems": 48,
+            "items": { "type": "integer", "minimum": 0, "maximum": 30000 },
+            "title": "30 daqiqalik qadamlar",
+            "description": "Aynan 48 ta: [0] = 00:00–00:30, [1] = 00:30–01:00, ... [47] = 23:30–24:00. step_count har doim ham yig‘indiga teng emas."
+          },
+          "watch_device_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "server_time": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Shu versiya serverda saqlangan vaqt, Unix ms."
+          }
+        }
+      },
+      "SleepResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "night",
+          "down_at",
+          "up_at",
+          "total_sleep_min",
+          "deep_sleep_min",
+          "light_sleep_min",
+          "rem_sleep_min",
+          "awake_min",
+          "wake_count",
+          "quality_score",
+          "precise",
+          "stages",
+          "watch_device_id",
+          "server_time"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "\\S",
+            "description": "sleep-<down_at>. Bo‘lak uchun barqaror bo‘lishi kerak."
+          },
+          "night": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Uyg‘ongan kun, telefonning mahalliy sanasi, YYYY-MM-DD. Kechalarga guruhlash shu bo‘yicha."
+          },
+          "down_at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Uxlagan vaqt, Unix ms."
+          },
+          "up_at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Uyg‘ongan vaqt, Unix ms. up_at > down_at, farq ko‘pi bilan 20 soat."
+          },
+          "total_sleep_min": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1200,
+            "title": "Umumiy uyqu",
+            "description": "Bo‘lakdagi uyqu davomiyligi. Birlik: min. Normal: 420–540 min."
+          },
+          "deep_sleep_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "title": "Chuqur uyqu",
+            "description": "Chuqur uyqu: tana tiklanadigan bosqich. Birlik: min."
+          },
+          "light_sleep_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "title": "Yengil uyqu",
+            "description": "Yengil uyqu bosqichi. Birlik: min."
+          },
+          "rem_sleep_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "title": "REM uyqu",
+            "description": "Tez ko‘z harakati bosqichi (tush ko‘riladi). Faqat “aniq uyqu” rejimida o‘lchanadi, aks holda 0. Birlik: min."
+          },
+          "awake_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "title": "Uyg‘oq vaqt",
+            "description": "Uyqu bo‘lagi ichida uyg‘oq bo‘lingan vaqt. Birlik: min."
+          },
+          "wake_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "title": "Uyg‘onishlar",
+            "description": "Uyqu davomida necha marta uyg‘onilgan. Birlik: count."
+          },
+          "quality_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "title": "Uyqu sifati",
+            "description": "Soatning xom bahosi; shkala soat modeliga bog‘liq. Birlik: score."
+          },
+          "precise": {
+            "type": "boolean",
+            "description": "Soat “aniq uyqu” rejimida o‘lchaganmi. REM va scores faqat shunda bo‘ladi."
+          },
+          "stages": {
+            "type": "array",
+            "maxItems": 2000,
+            "title": "Gipnogramma",
+            "description": "Uyqu bosqichlari vaqt bo‘yicha. from_min/to_min — down_at dan boshlab daqiqa.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["stage", "from_min", "to_min"],
+              "properties": {
+                "stage": {
+                  "type": "string",
+                  "enum": ["deep", "light", "rem", "awake"],
+                  "description": "deep — chuqur, light — yengil, rem — REM, awake — uyg‘oq."
+                },
+                "from_min": { "type": "number", "minimum": 0, "maximum": 1200 },
+                "to_min": { "type": "number", "minimum": 0, "maximum": 1200 }
+              }
+            }
+          },
+          "scores": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Soatning qism baholari (0–1000), faqat precise: true da.",
+            "properties": {
+              "deep_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Chuqur uyqu bahosi."
+              },
+              "efficiency_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uyqu samaradorligi bahosi."
+              },
+              "fall_asleep_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uxlab qolish tezligi bahosi."
+              },
+              "duration_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uyqu davomiyligi bahosi."
+              },
+              "get_up_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uyg‘onish bahosi."
+              },
+              "insomnia_score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Uyqusizlik bahosi (yuqori — yaxshi)."
+              }
+            }
+          },
+          "insomnia_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Uyqusizlik holatlari soni."
+          },
+          "first_deep_sleep_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1200,
+            "description": "down_at dan birinchi chuqur uyqugacha daqiqa."
+          },
+          "watch_device_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "server_time": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Shu versiya serverda saqlangan vaqt, Unix ms."
           }
         }
       }
@@ -774,6 +1923,433 @@
                         "code": { "type": "string" },
                         "message": { "type": "string" },
                         "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meta/metrics": {
+      "get": {
+        "summary": "Ko‘rsatkichlar lug‘ati: nomi, birligi, normal oralig‘i",
+        "tags": ["Meta"],
+        "description": "O‘lchov va EKG javoblaridagi har bir maydon nimani bildirishini tushuntiradi. Frontend label, birlik va normal oraliqni shu yerdan oladi. Auth talab qilinmaydi.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "metrics",
+                    "measurement_kinds",
+                    "ecg_fields",
+                    "steps_fields",
+                    "sleep_fields"
+                  ],
+                  "properties": {
+                    "metrics": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "key",
+                          "group",
+                          "label_uz",
+                          "label_ru",
+                          "description",
+                          "unit",
+                          "valid_min",
+                          "valid_max",
+                          "normal_min",
+                          "normal_max"
+                        ],
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "heart_rate_bpm",
+                              "spo2_pct",
+                              "temperature_c",
+                              "glucose_mmol_l",
+                              "hrv_ms",
+                              "stress_score",
+                              "systolic_mmhg",
+                              "diastolic_mmhg",
+                              "heart_rate_min_bpm",
+                              "heart_rate_max_bpm",
+                              "rr_interval_ms",
+                              "qt_interval_ms",
+                              "qtc_interval_ms",
+                              "breathing_rate_per_min",
+                              "skin_contact_pct",
+                              "finger_lift_count",
+                              "uric_acid_umol_l",
+                              "total_cholesterol_mmol_l",
+                              "triglycerides_mmol_l",
+                              "hdl_cholesterol_mmol_l",
+                              "ldl_cholesterol_mmol_l",
+                              "bmi",
+                              "body_fat_pct",
+                              "body_fat_kg",
+                              "subcutaneous_fat_pct",
+                              "muscle_pct",
+                              "muscle_kg",
+                              "skeletal_muscle_pct",
+                              "fat_free_mass_kg",
+                              "body_water_pct",
+                              "body_water_kg",
+                              "protein_pct",
+                              "protein_kg",
+                              "bone_mass_kg",
+                              "basal_metabolic_rate_kcal",
+                              "step_count",
+                              "calories_kcal",
+                              "distance_km",
+                              "total_sleep_min",
+                              "deep_sleep_min",
+                              "light_sleep_min",
+                              "rem_sleep_min",
+                              "awake_min",
+                              "wake_count",
+                              "quality_score"
+                            ],
+                            "description": "API’dagi maydon nomi, masalan qtc_interval_ms"
+                          },
+                          "group": {
+                            "type": "string",
+                            "enum": [
+                              "vitals",
+                              "ecg",
+                              "blood",
+                              "body_comp",
+                              "steps",
+                              "sleep"
+                            ]
+                          },
+                          "label_uz": { "type": "string" },
+                          "label_ru": { "type": "string" },
+                          "description": { "type": "string" },
+                          "unit": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "bpm, ms, mmHg, mmol/L, µmol/L, %, °C, kg, kcal, ..."
+                          },
+                          "valid_min": {
+                            "type": "number",
+                            "description": "Server qabul qiladigan eng kichik qiymat"
+                          },
+                          "valid_max": {
+                            "type": "number",
+                            "description": "Server qabul qiladigan eng katta qiymat"
+                          },
+                          "normal_min": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Normal oraliq quyi chegarasi (kattalar uchun umumiy mo‘ljal, tashxis emas)"
+                          },
+                          "normal_max": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Normal oraliq yuqori chegarasi"
+                          }
+                        }
+                      }
+                    },
+                    "measurement_kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["kind", "fields", "required"],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "pulse",
+                              "oxygen",
+                              "pressure_pump",
+                              "temperature",
+                              "sugar",
+                              "hrv",
+                              "stress",
+                              "blood",
+                              "body_comp"
+                            ]
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "heart_rate_bpm",
+                                "spo2_pct",
+                                "temperature_c",
+                                "glucose_mmol_l",
+                                "hrv_ms",
+                                "stress_score",
+                                "systolic_mmhg",
+                                "diastolic_mmhg",
+                                "heart_rate_min_bpm",
+                                "heart_rate_max_bpm",
+                                "rr_interval_ms",
+                                "qt_interval_ms",
+                                "qtc_interval_ms",
+                                "breathing_rate_per_min",
+                                "skin_contact_pct",
+                                "finger_lift_count",
+                                "uric_acid_umol_l",
+                                "total_cholesterol_mmol_l",
+                                "triglycerides_mmol_l",
+                                "hdl_cholesterol_mmol_l",
+                                "ldl_cholesterol_mmol_l",
+                                "bmi",
+                                "body_fat_pct",
+                                "body_fat_kg",
+                                "subcutaneous_fat_pct",
+                                "muscle_pct",
+                                "muscle_kg",
+                                "skeletal_muscle_pct",
+                                "fat_free_mass_kg",
+                                "body_water_pct",
+                                "body_water_kg",
+                                "protein_pct",
+                                "protein_kg",
+                                "bone_mass_kg",
+                                "basal_metabolic_rate_kcal",
+                                "step_count",
+                                "calories_kcal",
+                                "distance_km",
+                                "total_sleep_min",
+                                "deep_sleep_min",
+                                "light_sleep_min",
+                                "rem_sleep_min",
+                                "awake_min",
+                                "wake_count",
+                                "quality_score"
+                              ]
+                            }
+                          },
+                          "required": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "heart_rate_bpm",
+                                "spo2_pct",
+                                "temperature_c",
+                                "glucose_mmol_l",
+                                "hrv_ms",
+                                "stress_score",
+                                "systolic_mmhg",
+                                "diastolic_mmhg",
+                                "heart_rate_min_bpm",
+                                "heart_rate_max_bpm",
+                                "rr_interval_ms",
+                                "qt_interval_ms",
+                                "qtc_interval_ms",
+                                "breathing_rate_per_min",
+                                "skin_contact_pct",
+                                "finger_lift_count",
+                                "uric_acid_umol_l",
+                                "total_cholesterol_mmol_l",
+                                "triglycerides_mmol_l",
+                                "hdl_cholesterol_mmol_l",
+                                "ldl_cholesterol_mmol_l",
+                                "bmi",
+                                "body_fat_pct",
+                                "body_fat_kg",
+                                "subcutaneous_fat_pct",
+                                "muscle_pct",
+                                "muscle_kg",
+                                "skeletal_muscle_pct",
+                                "fat_free_mass_kg",
+                                "body_water_pct",
+                                "body_water_kg",
+                                "protein_pct",
+                                "protein_kg",
+                                "bone_mass_kg",
+                                "basal_metabolic_rate_kcal",
+                                "step_count",
+                                "calories_kcal",
+                                "distance_km",
+                                "total_sleep_min",
+                                "deep_sleep_min",
+                                "light_sleep_min",
+                                "rem_sleep_min",
+                                "awake_min",
+                                "wake_count",
+                                "quality_score"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "ecg_fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "heart_rate_bpm",
+                          "spo2_pct",
+                          "temperature_c",
+                          "glucose_mmol_l",
+                          "hrv_ms",
+                          "stress_score",
+                          "systolic_mmhg",
+                          "diastolic_mmhg",
+                          "heart_rate_min_bpm",
+                          "heart_rate_max_bpm",
+                          "rr_interval_ms",
+                          "qt_interval_ms",
+                          "qtc_interval_ms",
+                          "breathing_rate_per_min",
+                          "skin_contact_pct",
+                          "finger_lift_count",
+                          "uric_acid_umol_l",
+                          "total_cholesterol_mmol_l",
+                          "triglycerides_mmol_l",
+                          "hdl_cholesterol_mmol_l",
+                          "ldl_cholesterol_mmol_l",
+                          "bmi",
+                          "body_fat_pct",
+                          "body_fat_kg",
+                          "subcutaneous_fat_pct",
+                          "muscle_pct",
+                          "muscle_kg",
+                          "skeletal_muscle_pct",
+                          "fat_free_mass_kg",
+                          "body_water_pct",
+                          "body_water_kg",
+                          "protein_pct",
+                          "protein_kg",
+                          "bone_mass_kg",
+                          "basal_metabolic_rate_kcal",
+                          "step_count",
+                          "calories_kcal",
+                          "distance_km",
+                          "total_sleep_min",
+                          "deep_sleep_min",
+                          "light_sleep_min",
+                          "rem_sleep_min",
+                          "awake_min",
+                          "wake_count",
+                          "quality_score"
+                        ]
+                      }
+                    },
+                    "steps_fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "heart_rate_bpm",
+                          "spo2_pct",
+                          "temperature_c",
+                          "glucose_mmol_l",
+                          "hrv_ms",
+                          "stress_score",
+                          "systolic_mmhg",
+                          "diastolic_mmhg",
+                          "heart_rate_min_bpm",
+                          "heart_rate_max_bpm",
+                          "rr_interval_ms",
+                          "qt_interval_ms",
+                          "qtc_interval_ms",
+                          "breathing_rate_per_min",
+                          "skin_contact_pct",
+                          "finger_lift_count",
+                          "uric_acid_umol_l",
+                          "total_cholesterol_mmol_l",
+                          "triglycerides_mmol_l",
+                          "hdl_cholesterol_mmol_l",
+                          "ldl_cholesterol_mmol_l",
+                          "bmi",
+                          "body_fat_pct",
+                          "body_fat_kg",
+                          "subcutaneous_fat_pct",
+                          "muscle_pct",
+                          "muscle_kg",
+                          "skeletal_muscle_pct",
+                          "fat_free_mass_kg",
+                          "body_water_pct",
+                          "body_water_kg",
+                          "protein_pct",
+                          "protein_kg",
+                          "bone_mass_kg",
+                          "basal_metabolic_rate_kcal",
+                          "step_count",
+                          "calories_kcal",
+                          "distance_km",
+                          "total_sleep_min",
+                          "deep_sleep_min",
+                          "light_sleep_min",
+                          "rem_sleep_min",
+                          "awake_min",
+                          "wake_count",
+                          "quality_score"
+                        ]
+                      }
+                    },
+                    "sleep_fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "heart_rate_bpm",
+                          "spo2_pct",
+                          "temperature_c",
+                          "glucose_mmol_l",
+                          "hrv_ms",
+                          "stress_score",
+                          "systolic_mmhg",
+                          "diastolic_mmhg",
+                          "heart_rate_min_bpm",
+                          "heart_rate_max_bpm",
+                          "rr_interval_ms",
+                          "qt_interval_ms",
+                          "qtc_interval_ms",
+                          "breathing_rate_per_min",
+                          "skin_contact_pct",
+                          "finger_lift_count",
+                          "uric_acid_umol_l",
+                          "total_cholesterol_mmol_l",
+                          "triglycerides_mmol_l",
+                          "hdl_cholesterol_mmol_l",
+                          "ldl_cholesterol_mmol_l",
+                          "bmi",
+                          "body_fat_pct",
+                          "body_fat_kg",
+                          "subcutaneous_fat_pct",
+                          "muscle_pct",
+                          "muscle_kg",
+                          "skeletal_muscle_pct",
+                          "fat_free_mass_kg",
+                          "body_water_pct",
+                          "body_water_kg",
+                          "protein_pct",
+                          "protein_kg",
+                          "bone_mass_kg",
+                          "basal_metabolic_rate_kcal",
+                          "step_count",
+                          "calories_kcal",
+                          "distance_km",
+                          "total_sleep_min",
+                          "deep_sleep_min",
+                          "light_sleep_min",
+                          "rem_sleep_min",
+                          "awake_min",
+                          "wake_count",
+                          "quality_score"
+                        ]
                       }
                     }
                   }
@@ -1814,6 +3390,18 @@
                     "minLength": 1,
                     "maxLength": 64,
                     "example": "Asia/Tashkent"
+                  },
+                  "step_goal": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 100000,
+                    "description": "Kunlik qadam maqsadi. Standart 10000"
+                  },
+                  "sleep_goal_min": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 960,
+                    "description": "Kunlik uyqu maqsadi, daqiqa. Standart 480"
                   }
                 }
               }
@@ -1977,6 +3565,1238 @@
         }
       }
     },
+    "/api/v1/family/lookup": {
+      "post": {
+        "summary": "Telefon raqami bo‘yicha foydalanuvchini topish",
+        "tags": ["Family"],
+        "description": "Soatiga 30 qidirish (natijasiz qidirishlar ham hisoblanadi). Telefon body orqali beriladi. Xatolar: user_not_found, self, already_shared, limit.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["phone"],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+[1-9][0-9]{1,14}$",
+                    "maxLength": 16
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["user"],
+                  "properties": {
+                    "user": { "$ref": "#/components/schemas/FamilyUser" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/family/links": {
+      "post": {
+        "summary": "Ko‘rish uchun taklif yuborish",
+        "tags": ["Family"],
+        "description": "Bir yo‘nalishli ruxsat. Rad etilgan taklif shu id bilan qayta yuboriladi. Maksimum 20 outgoing (barcha status), 20 incoming (pending/accepted).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["user_id", "label"],
+                "properties": {
+                  "user_id": { "type": "string", "format": "uuid" },
+                  "label": {
+                    "type": "string",
+                    "description": "Trim qilingandan keyin 1–30 belgi. Xato kodi: label."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FamilyLink" }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Kiruvchi va chiquvchi oila bog‘lanishlari",
+        "tags": ["Family"],
+        "description": "incoming: pending/accepted. outgoing: barcha status; their_label har doim null. Push o‘rniga ilova ochilganda va Oila sahifasida qayta o‘qiladi.",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["outgoing", "incoming", "server_time"],
+                  "properties": {
+                    "outgoing": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/FamilyLink" }
+                    },
+                    "incoming": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/FamilyLink" }
+                    },
+                    "server_time": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/family/links/{id}/accept": {
+      "post": {
+        "summary": "Taklifni qabul qilish",
+        "tags": ["Family"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["label"],
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "description": "Trim qilingandan keyin 1–30 belgi. Xato kodi: label."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FamilyLink" }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/family/links/{id}/decline": {
+      "post": {
+        "summary": "Taklifni rad etish",
+        "tags": ["Family"],
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["success"],
+                  "properties": {
+                    "success": { "type": "boolean", "enum": [true] }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/family/links/{id}": {
+      "delete": {
+        "summary": "Ruxsatni bekor qilish yoki kuzatishni to‘xtatish",
+        "tags": ["Family"],
+        "description": "Egasi istalgan holatda, kuzatuvchi faqat accepted holatda o‘chiradi. Keyingi tarix so‘rovida ruxsat yopiladi.",
+        "parameters": [
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["success"],
+                  "properties": {
+                    "success": { "type": "boolean", "enum": [true] }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/watch/device": {
       "put": {
         "summary": "Soatni bog‘lash yoki ma’lumotini yangilash",
@@ -2023,7 +4843,8 @@
                   "last_connected_at": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 9007199254740991,
+                    "description": "Soat oxirgi ulangan vaqt: Unix vaqt, millisekund."
                   },
                   "battery": {
                     "type": "integer",
@@ -2197,7 +5018,7 @@
       "post": {
         "summary": "O‘lchovlarni paket bilan yuborish",
         "tags": ["Sync"],
-        "description": "Paket: 1000 yozuv yoki 5 MiB. Measurements va ECG har biri alohida validatsiya qilinadi; xatolari rejected ichida qaytadi. Sleep va steps hali qo‘llanmaydi.",
+        "description": "Paket: 1000 yozuv yoki 5 MiB. Har bir yozuv (measurements, ecg, steps, sleep) alohida validatsiya qilinadi: xatolilari rejected ichida qaytadi, qolganlari saqlanadi. Qadamlar kun bo‘yicha maksimum bilan birlashtiriladi, uyqu bo‘lagi id bo‘yicha to‘liq almashtiriladi. Vaqtlar — Unix ms.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2217,15 +5038,54 @@
                   "measurements": {
                     "type": "array",
                     "maxItems": 1000,
-                    "items": {},
-                    "description": "MeasurementInput_* sxemalariga mos yozuvlar"
+                    "items": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/MeasurementInput_pulse"
+                        },
+                        {
+                          "$ref": "#/components/schemas/MeasurementInput_oxygen"
+                        },
+                        {
+                          "$ref": "#/components/schemas/MeasurementInput_pressure_pump"
+                        },
+                        {
+                          "$ref": "#/components/schemas/MeasurementInput_temperature"
+                        },
+                        {
+                          "$ref": "#/components/schemas/MeasurementInput_sugar"
+                        },
+                        { "$ref": "#/components/schemas/MeasurementInput_hrv" },
+                        {
+                          "$ref": "#/components/schemas/MeasurementInput_stress"
+                        },
+                        {
+                          "$ref": "#/components/schemas/MeasurementInput_blood"
+                        },
+                        {
+                          "$ref": "#/components/schemas/MeasurementInput_body_comp"
+                        }
+                      ],
+                      "discriminator": { "propertyName": "kind" }
+                    },
+                    "description": "MeasurementInput_* sxemalariga mos yozuvlar. Har bir turning maydonlari, birligi va oraliqlari: GET /api/v1/meta/metrics"
                   },
-                  "sleep": { "type": "array", "maxItems": 1000, "items": {} },
-                  "steps": { "type": "array", "maxItems": 1000, "items": {} },
+                  "sleep": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": { "$ref": "#/components/schemas/SleepInput" },
+                    "description": "SleepInput sxemasiga mos uyqu bo‘laklari. backend-sleep-steps.md dagi eski maydon nomlari ham input sifatida qabul qilinadi; javoblar API nomlarida."
+                  },
+                  "steps": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": { "$ref": "#/components/schemas/StepsDayInput" },
+                    "description": "StepsDayInput sxemasiga mos kunlar. Eski steps/kcal/km/slots maydonlari ham input sifatida qabul qilinadi; javoblar API nomlarida."
+                  },
                   "ecg": {
                     "type": "array",
                     "maxItems": 1000,
-                    "items": {},
+                    "items": { "$ref": "#/components/schemas/EcgInput" },
                     "description": "EcgInput sxemasiga mos to‘liq yozuvlar"
                   }
                 }
@@ -2238,7 +5098,7 @@
                     "kind": "pulse",
                     "source": "auto",
                     "at": 1796100000000,
-                    "value": 72
+                    "heart_rate_bpm": 72
                   }
                 ]
               }
@@ -2443,6 +5303,7 @@
       "get": {
         "summary": "O‘lchovlar tarixi",
         "tags": ["History"],
+        "description": "user_id berilmasa yoki o‘z id bo‘lsa shaxsiy tarix. Qarindosh uchun accepted ruxsat, oxirgi 15 kun va faqat pulse/pressure_pump/oxygen/temperature/sugar/blood. Taqiqlangan turlar natijadan chiqariladi. Har sahifada user_id ni takrorlang; cursor chaqiruvchi va ma’lumot egasiga bog‘langan. Ruxsat yo‘q: 403 no_access.",
         "parameters": [
           {
             "schema": {
@@ -2459,6 +5320,12 @@
             "schema": { "type": "string", "minLength": 1, "maxLength": 4096 },
             "in": "query",
             "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "in": "query",
+            "name": "user_id",
             "required": false
           },
           {
@@ -2667,9 +5534,9 @@
     },
     "/api/v1/sync/changes": {
       "get": {
-        "summary": "O‘zgargan o‘lchovlar va soatlarni olish",
+        "summary": "O‘zgargan o‘lchovlar, EKG, qadamlar, uyqu va soatlarni olish",
         "tags": ["Sync"],
-        "description": "since=0: 30 kundan eski bo‘lmagan o‘lchovlar va soatlar tarixi. next_cursor tugamaguncha sahifalarni oling; faqat oxirgi sahifadan keyin server_time ni keyingi since sifatida saqlang. Bir id bir nechta versiyada kelishi mumkin: tartib bilan upsert qiling.",
+        "description": "since=0: 30 kundan eski bo‘lmagan o‘lchovlar/EKG (at), qadamlar (day), uyqu (night) va soatlar tarixi. day/night uchun chegara UTC sanadagi kun boshidan kiradi; o‘lchovlar/EKG uchun millisekunddagi chegara. Chegara birinchi sahifada belgilanadi. next_cursor tugamaguncha sahifalarni oling; faqat oxirgi sahifadan keyin server_time ni keyingi since sifatida saqlang. Bir id bir nechta versiyada kelishi mumkin: tartib bilan upsert qiling.",
         "parameters": [
           {
             "schema": {
@@ -2712,6 +5579,8 @@
                     "measurements",
                     "devices",
                     "ecg",
+                    "steps",
+                    "sleep",
                     "server_time",
                     "next_cursor"
                   ],
@@ -2731,6 +5600,16 @@
                     "ecg": {
                       "type": "array",
                       "items": { "$ref": "#/components/schemas/EcgSummary" }
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StepsDayResponse"
+                      }
+                    },
+                    "sleep": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SleepResponse" }
                     },
                     "server_time": {
                       "type": "integer",
@@ -3232,11 +6111,423 @@
         }
       }
     },
+    "/api/v1/history/steps": {
+      "get": {
+        "summary": "Kunlik qadamlar tarixi",
+        "tags": ["History"],
+        "description": "day bo‘yicha kamayish tartibida. limit: standart 100, maksimum 400.",
+        "parameters": [
+          {
+            "schema": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+            "in": "query",
+            "name": "from_day",
+            "required": false,
+            "description": "day shu kundan (kiradi). Standart: to_day − 31 kun"
+          },
+          {
+            "schema": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+            "in": "query",
+            "name": "to_day",
+            "required": false,
+            "description": "day shu kungacha (kiradi). Standart: ertangi kun (UTC)"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 4
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": { "type": "string", "minLength": 1, "maxLength": 4096 },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["items", "next_cursor"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StepsDayResponse"
+                      }
+                    },
+                    "next_cursor": { "type": "string", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/history/sleep": {
+      "get": {
+        "summary": "Uyqu bo‘laklari tarixi",
+        "tags": ["History"],
+        "description": "night bo‘yicha filtr, down_at bo‘yicha kamayish tartibida. Kechalarga yig‘ishni ilova qiladi. limit: standart 100, maksimum 500.",
+        "parameters": [
+          {
+            "schema": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+            "in": "query",
+            "name": "from_day",
+            "required": false,
+            "description": "night shu kundan (kiradi). Standart: to_day − 31 kun"
+          },
+          {
+            "schema": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+            "in": "query",
+            "name": "to_day",
+            "required": false,
+            "description": "night shu kungacha (kiradi). Standart: ertangi kun (UTC)"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 4
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": { "type": "string", "minLength": 1, "maxLength": 4096 },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["items", "next_cursor"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SleepResponse" }
+                    },
+                    "next_cursor": { "type": "string", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["code", "message"],
+                      "properties": {
+                        "code": { "type": "string" },
+                        "message": { "type": "string" },
+                        "field": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/history/summary": {
       "get": {
         "summary": "Grafiklar uchun kunlik agregatlar",
         "tags": ["History"],
-        "description": "Har bir numeric metric alohida: bosim sys/dia/pulse, qon tahlili uric_acid/tcho/tag/hdl/ldl. timezone berilmasa profil vaqt zonasi (standart UTC) ishlatiladi. EKG to‘lqini alohida endpointdan olinadi.",
+        "description": "Har bir ko‘rsatkich alohida qator: metric — o‘lchovdagi maydon nomi (pulse → heart_rate_bpm; bosim → systolic_mmhg, diastolic_mmhg, heart_rate_bpm; qon tahlili → uric_acid_umol_l, total_cholesterol_mmol_l, ...). Nomi, birligi va normal oralig‘i: GET /api/v1/meta/metrics. user_id berilsa qarindoshning accepted ruxsati har so‘rovda tekshiriladi (aks holda 403 no_access). Faqat oxirgi 15 kun va pulse/pressure_pump/oxygen/temperature/sugar/blood; boshqa turlar natijadan chiqariladi. timezone berilmasa ma’lumot egasining profil vaqt zonasi (standart UTC). EKG to‘lqini alohida endpointdan olinadi.",
         "parameters": [
           {
             "schema": {
@@ -3256,6 +6547,12 @@
             },
             "in": "query",
             "name": "to",
+            "required": false
+          },
+          {
+            "schema": { "type": "string", "format": "uuid" },
+            "in": "query",
+            "name": "user_id",
             "required": false
           },
           {
@@ -3307,7 +6604,10 @@
                           "last_at"
                         ],
                         "properties": {
-                          "day": { "type": "string" },
+                          "day": {
+                            "type": "string",
+                            "description": "Kun, YYYY-MM-DD (tanlangan vaqt zonasida)."
+                          },
                           "kind": {
                             "type": "string",
                             "enum": [
@@ -3322,12 +6622,21 @@
                               "body_comp"
                             ]
                           },
-                          "metric": { "type": "string" },
-                          "count": { "type": "integer" },
+                          "metric": {
+                            "type": "string",
+                            "description": "Ko‘rsatkich maydoni, masalan heart_rate_bpm yoki systolic_mmhg. Birlik nomining oxirida."
+                          },
+                          "count": {
+                            "type": "integer",
+                            "description": "Shu kundagi o‘lchovlar soni."
+                          },
                           "min": { "type": "number" },
                           "max": { "type": "number" },
                           "avg": { "type": "number" },
-                          "last": { "type": "number" },
+                          "last": {
+                            "type": "number",
+                            "description": "Kunning eng oxirgi qiymati."
+                          },
                           "last_at": {
                             "type": "integer",
                             "minimum": 0,
@@ -3473,9 +6782,17 @@
     },
     { "name": "Auth", "description": "OTP, registration, login va sessiyalar" },
     { "name": "Profile", "description": "Foydalanuvchi profili" },
+    {
+      "name": "Family",
+      "description": "Yaqinlarga sog‘liq o‘lchovlarini faqat ko‘rish uchun ulashish"
+    },
     { "name": "Watch", "description": "Soatni bog‘lash va uning ma’lumotlari" },
     { "name": "Sync", "description": "Offline-first batch va o‘zgarishlar" },
     { "name": "History", "description": "O‘lchovlar tarixi" },
-    { "name": "ECG", "description": "EKG ro‘yxati va shifrlangan to‘lqinlar" }
+    { "name": "ECG", "description": "EKG ro‘yxati va shifrlangan to‘lqinlar" },
+    {
+      "name": "Meta",
+      "description": "Ko‘rsatkichlar lug‘ati: maydon nomlari, birliklar, normal oraliqlar"
+    }
   ]
 }

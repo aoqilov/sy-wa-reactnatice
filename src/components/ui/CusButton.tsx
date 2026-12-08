@@ -2,7 +2,8 @@ import { ActivityIndicator, Pressable, PressableProps, Text } from "react-native
 
 import { useUiScale } from "@/shared/settings/settings";
 
-type Variant = "primary" | "outline" | "ghost";
+// danger: o'chirish kabi qaytarib bo'lmaydigan amal (qizil chegara va matn).
+type Variant = "primary" | "outline" | "ghost" | "danger";
 type Size = "md" | "sm";
 
 type Props = Omit<PressableProps, "children"> & {
@@ -18,12 +19,14 @@ const containerStyles: Record<Variant, string> = {
   primary: "bg-primary active:bg-primary-dark",
   outline: "border border-border bg-surface active:bg-primary-soft",
   ghost: "bg-transparent active:bg-primary-soft",
+  danger: "border border-danger bg-surface active:bg-danger-soft",
 };
 
 const textStyles: Record<Variant, string> = {
   primary: "text-white",
   outline: "text-foreground",
   ghost: "text-primary",
+  danger: "text-danger",
 };
 
 export function CusButton({

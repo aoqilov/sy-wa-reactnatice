@@ -74,6 +74,11 @@ export async function loadSettings() {
   commit({ ...settings, loaded: true });
 }
 
+/** Fondagi vazifa (ilova yopiq, yangi JS muhiti): bildirishnoma matni foydalanuvchi tanlagan tilda bo'lishi uchun. */
+export async function ensureSettingsLoaded() {
+  if (!state.loaded) await loadSettings();
+}
+
 export const setLanguage = (language: Language) => update({ language });
 export const setUiSize = (uiSize: UiSize) => update({ uiSize });
 export const setThemeMode = (theme: ThemeMode) => update({ theme });

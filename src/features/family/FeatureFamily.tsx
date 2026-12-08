@@ -10,7 +10,9 @@ import {
   CusButton,
   CusCard,
   CusDivider,
+  CusEmptyState,
   CusListItem,
+  CusMenuTabs,
   CusPageHeader,
   CusScrollView,
   CusText,
@@ -30,11 +32,12 @@ const STATUS: Record<LinkStatus, { label: TranslationKey; tone: "warning" | "suc
   declined: { label: "family.status.declined", tone: "danger" },
 };
 
-// Profil → Oila (/profile/family):
-//  1. Yangi takliflar — kimdir menga o'z ma'lumotini ulashdi (qabul qilish sahifasiga o'tadi).
-//  2. Men kuzatayotganlar — qabul qilinganlar; ularning o'lchovlari History tepasida.
-//  3. Ma'lumotlarimni ko'radiganlar — men ruxsat berganlar + "Ruxsat berish".
-//  4. Sinov (mock) — server yo'qligi uchun kiruvchi taklifni taqlid qilish.
+type TabKey = "watching" | "sharing";
+
+// Profil → Oila (/profile/family), ikki tab (Rejam kabi CusMenuTabs):
+//  1. "Kuzatyapman" (standart) — yangi takliflar (kimdir menga o'z ma'lumotini ulashdi; tab yonida soni), qabul
+//     qilinganlar (o'lchovlari History tepasida) va sinov (mock): server yo'qligi uchun kiruvchi taklifni taqlid qilish.
+//  2. "Ko'radiganlar" — men ruxsat berganlar (holati bilan) + "Ruxsat berish".
 // gender — sinov taklifidagi "Katta o'g'lim"/"Katta qizim" uchun (route profil'dan beradi).
 export function FeatureFamily({ gender }: { gender: "male" | "female" }) {
   const t = useT();
@@ -42,6 +45,7 @@ export function FeatureFamily({ gender }: { gender: "male" | "female" }) {
   const tabBarSpace = useTabBarSpace();
   const muted = useThemeColor("muted", "#6B7385");
   const { loaded, invites, watching, sharing } = useFamily();
+  const [tab, setTab] = useState<TabKey>("watching");
   const [menu, setMenu] = useState<FamilyEntry | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -67,85 +71,112 @@ export function FeatureFamily({ gender }: { gender: "male" | "female" }) {
           <ActivityIndicator />
         </View>
       ) : (
-        <CusScrollView
-          className="flex-1"
-          contentContainerClassName="gap-5 p-4"
-          contentContainerStyle={{ paddingBottom: tabBarSpace }}
-        >
-          <CusText tone="muted">{t("family.intro")}</CusText>
+        <>
+          <CusMenuTabs
+            tabs={[
+              {
+                label: `${t("family.tab.watching")} (${watching.length})`,
+                value: "watching",
+                badge: invites.length,
+              },
+              { label: `${t("family.tab.sharing")} (${sharing.length})`, value: "sharing" },
+            ]}
+            value={tab}
+            onChange={(v) => setTab(v as TabKey)}
+          />
 
-          {invites.length > 0 ? (
-            <Section title={t("family.section.invites")} icon="bell">
-              {invites.map((e) => (
-                <CusCard key={e.link.id} className="flex-row items-center gap-3 border-primary">
-                  <CusAvatar name={e.name} />
-                  <View className="flex-1">
-                    <CusText className="font-semibold" numberOfLines={1}>
-                      {e.name}
-                    </CusText>
-                    <CusText variant="caption" tone="muted" numberOfLines={2}>
-                      {t("family.invite.calledYou", { label: e.link.theirLabel ?? "" })}
-                    </CusText>
-                  </View>
-                  <CusButton
-                    size="sm"
-                    title={t("family.invite.open")}
-                    onPress={() => router.push({ pathname: "/profile/family/invite/[id]", params: { id: e.link.id } })}
-                  />
-                </CusCard>
-              ))}
-            </Section>
-          ) : null}
+          <CusScrollView
+            className="flex-1"
+            contentContainerClassName="gap-5 p-4"
+            contentContainerStyle={{ paddingBottom: tabBarSpace }}
+          >
+            {tab === "watching" ? (
+              <>
+                <CusText tone="muted">{t("family.tab.watching.intro")}</CusText>
 
-          <Section title={t("family.section.watching")} icon="eye">
-            {watching.length === 0 ? (
-              <CusText variant="caption" tone="muted">
-                {t("family.section.watching.empty")}
-              </CusText>
-            ) : (
-              <CusCard className="p-0">
-                {watching.map((e, i) => (
-                  <View key={e.link.id}>
-                    {i > 0 ? <CusDivider /> : null}
-                    <CusListItem
-                      title={e.link.myLabel}
-                      subtitle={e.name}
-                      left={<CusAvatar name={e.name} size="sm" />}
-                      right={chevron}
-                      onPress={() => openMenu(e)}
+                {/* Yangi takliflar shu tabda: qabul qilinsa, o'sha odam "Kuzatyapman" ro'yxatiga tushadi */}
+                {invites.length > 0 ? (
+                  <Section title={t("family.section.invites")} icon="bell">
+                    {invites.map((e) => (
+                      <CusCard key={e.link.id} className="flex-row items-center gap-3 border-primary">
+                        <CusAvatar name={e.name} />
+                        <View className="flex-1">
+                          <CusText className="font-semibold" numberOfLines={1}>
+                            {e.name}
+                          </CusText>
+                          <CusText variant="caption" tone="muted" numberOfLines={2}>
+                            {t("family.invite.calledYou", { label: e.link.theirLabel ?? "" })}
+                          </CusText>
+                        </View>
+                        <CusButton
+                          size="sm"
+                          title={t("family.invite.open")}
+                          onPress={() => router.push({ pathname: "/profile/family/invite/[id]", params: { id: e.link.id } })}
+                        />
+                      </CusCard>
+                    ))}
+                  </Section>
+                ) : null}
+
+                {watching.length === 0 ? (
+                  <CusCard>
+                    <CusEmptyState
+                      title={t("family.section.watching.empty")}
+                      description={t("family.watching.emptyHint")}
                     />
-                  </View>
-                ))}
-              </CusCard>
-            )}
-          </Section>
+                  </CusCard>
+                ) : (
+                  <CusCard className="p-0">
+                    {watching.map((e, i) => (
+                      <View key={e.link.id}>
+                        {i > 0 ? <CusDivider /> : null}
+                        <CusListItem
+                          title={e.link.myLabel}
+                          subtitle={e.name}
+                          left={<CusAvatar name={e.name} size="sm" />}
+                          right={chevron}
+                          onPress={() => openMenu(e)}
+                        />
+                      </View>
+                    ))}
+                  </CusCard>
+                )}
 
-          <Section title={t("family.section.sharing")} icon="share">
-            {sharing.length === 0 ? (
-              <CusText variant="caption" tone="muted">
-                {t("family.section.sharing.empty")}
-              </CusText>
+                {/* Kiruvchi taklifni sinash: shu tabga tegishli */}
+                <MockCard gender={gender} />
+              </>
             ) : (
-              <CusCard className="p-0">
-                {sharing.map((e, i) => (
-                  <View key={e.link.id}>
-                    {i > 0 ? <CusDivider /> : null}
-                    <CusListItem
-                      title={e.link.myLabel}
-                      subtitle={e.name}
-                      left={<CusAvatar name={e.name} size="sm" />}
-                      right={<CusBadge label={t(STATUS[e.link.status].label)} tone={STATUS[e.link.status].tone} />}
-                      onPress={() => openMenu(e)}
-                    />
-                  </View>
-                ))}
-              </CusCard>
-            )}
-            <CusButton title={t("family.add")} onPress={() => router.push("/profile/family/add")} />
-          </Section>
+              <>
+                <CusText tone="muted">{t("family.tab.sharing.intro")}</CusText>
 
-          <MockCard gender={gender} />
-        </CusScrollView>
+                {sharing.length === 0 ? (
+                  <CusCard>
+                    <CusEmptyState
+                      title={t("family.section.sharing.empty")}
+                      description={t("family.sharing.emptyHint")}
+                    />
+                  </CusCard>
+                ) : (
+                  <CusCard className="p-0">
+                    {sharing.map((e, i) => (
+                      <View key={e.link.id}>
+                        {i > 0 ? <CusDivider /> : null}
+                        <CusListItem
+                          title={e.link.myLabel}
+                          subtitle={e.name}
+                          left={<CusAvatar name={e.name} size="sm" />}
+                          right={<CusBadge label={t(STATUS[e.link.status].label)} tone={STATUS[e.link.status].tone} />}
+                          onPress={() => openMenu(e)}
+                        />
+                      </View>
+                    ))}
+                  </CusCard>
+                )}
+                <CusButton title={t("family.add")} onPress={() => router.push("/profile/family/add")} />
+              </>
+            )}
+          </CusScrollView>
+        </>
       )}
 
       <CusBottomSheet visible={menuOpen} onClose={closeMenu} title={menu?.link.myLabel}>

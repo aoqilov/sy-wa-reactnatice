@@ -25,6 +25,17 @@ Haqiqiy qo'ng'iroqlar uchun kalit yozildi, **soatda sinalmagan**.
    - `appAnswerCall` → `acceptRingingCall()`.
    Natija `callAction {action, ok}` hodisasida (jurnal).
 
+## Ovoz: qo'ng'iroq soatda, musiqa telefonda (2026-12-08)
+
+- Veepoo SDK soatning klassik Bluetooth'iga o'zi ulanadi (`setAutoConnectBTBySdk`, standart `true`) va telefonni
+  soatga HFP (qo'ng'iroq) bilan birga A2DP (media) orqali ham ulaydi. Shu sababli musiqa soat dinamigidan chiqardi.
+- Foydalanuvchi qarori: qo'ng'iroq soatda (soat mikrofoni/dinamigi), musiqa telefonda.
+- `WatchController.kt` ("musiqa telefonda" bo'limi): ulanishdan 2 s keyin `readBTInfo`; soatdagi media kaliti
+  (`BTInfo.isAudioOpen`) yoqiq bo'lsa `setBTStatus(true, true, false, false)` (BT va avto-ulanish yoqiq qoladi).
+  Ulanish boshiga bir marta; holat jurnalda `btInfo` hodisasida.
+- Ilova kalitni o'chirgach ham musiqa soatda chiqsa: Android sozlamalari → Bluetooth → soat → "Media audio" ni o'chirish.
+- iOS'da qilinmagan.
+
 ## Cheklovlar [?]
 
 - **Ilova butunlay yopilsa ishlamaydi**: o'z foreground servisimiz hali yo'q, BLE ulanish ham jarayon bilan birga

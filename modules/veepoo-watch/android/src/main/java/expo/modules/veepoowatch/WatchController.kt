@@ -45,6 +45,7 @@ import com.veepoo.protocol.model.datas.MealInfo
 import com.veepoo.protocol.model.enums.EBloodGlucoseRiskLevel
 import com.veepoo.protocol.model.enums.EBloodGlucoseStatus
 import com.veepoo.protocol.listener.data.ICuffBPDetectDataListener
+import com.veepoo.protocol.listener.data.IDeviceBTInfoListener
 import com.veepoo.protocol.listener.data.IDeviceFuctionDataListener
 import com.veepoo.protocol.listener.data.IHeartDataListener
 import com.veepoo.protocol.listener.data.IPwdDataListener
@@ -53,6 +54,7 @@ import com.veepoo.protocol.listener.data.ISpo2hDataListener
 import com.veepoo.protocol.listener.data.ITemptureDetectDataListener
 import com.veepoo.protocol.model.datas.AllSetData
 import com.veepoo.protocol.model.datas.AutoMeasureData
+import com.veepoo.protocol.model.datas.BTInfo
 import com.veepoo.protocol.model.datas.BatteryData
 import com.veepoo.protocol.model.datas.DeviceFunctionPackage1
 import com.veepoo.protocol.model.datas.DeviceFunctionPackage2
@@ -607,6 +609,8 @@ class WatchController private constructor(context: Context) {
     if (callBridge.enabled) ensurePhoneListener()
     emitConn("ready")
     rememberKeepAlive()
+    mediaOffSent = false
+    mainHandler.postDelayed({ keepMediaOnPhone() }, BT_MEDIA_DELAY_MS)
   }
 
   private fun registerStatusListener() {
@@ -1651,8 +1655,76 @@ class WatchController private constructor(context: Context) {
   fun sendNotification(title: String, body: String, variant: String) = safe("sendNotification") {
     if (!requireReady("sendNotification")) return@safe
     val kind = if (variant == "other") ESocailMsg.OTHER else ESocailMsg.APP_CUSTOM_MSG
+    // OTHER faqat soatdagi "boshqa xabarlar" kaliti yoqiq bo'lsa ko'rinadi. Kalit holati ulanishda (confirmDevicePwd)
+    // o'qilgan: o'chiq bo'lsa, avval yoqamiz va xabarni biroz keyin yuboramiz (soat sozlamani qabul qilib ulgursin).
+    // Ilova boshqa ilovalarning xabarlarini soatga uzatmaydi, shuning uchun bu kalit faqat bizning xabarlarga ta'sir qiladi.
+    val data = lastSocial ?: manager.functionSocailMsgData
+    if (kind == ESocailMsg.OTHER && data != null && data.other == EFunctionStatus.SUPPORT_CLOSE) {
+      data.other = EFunctionStatus.SUPPORT_OPEN
+      manager.settingSocialMsg(writer("settingSocialMsg"), socialListener(), data)
+      mainHandler.postDelayed({ sendContent(kind, title, body) }, SOCIAL_SWITCH_DELAY_MS)
+      return@safe
+    }
+    sendContent(kind, title, body)
+  }
+
+  private fun sendContent(kind: ESocailMsg, title: String, body: String) = safe("sendSocialMsgContent") {
+    if (!requireReady("sendNotification")) return@safe
     manager.sendSocialMsgContent(writer("sendSocialMsgContent"), ContentSocailSetting(kind, title, body))
     emitData("notifySent", "variant" to kind.name, "title" to title, "body" to body)
+  }
+
+  // ---------------------------------------------------------------- musiqa telefonda (soatning klassik Bluetooth'i)
+  //
+  // SDK soatning klassik Bluetooth'iga o'zi ulanadi (setAutoConnectBTBySdk, standart qiymati true) va bunda telefonni
+  // soatga qo'ng'iroq (HFP) bilan birga media (A2DP) profili orqali ham ulaydi (AAR: "connectDeviceA2dp"): natijada
+  // musiqa soat dinamigidan chiqadi. Foydalanuvchi qarori (2026-12-08): qo'ng'iroq soatda, musiqa telefonda.
+  // Shuning uchun har ulanishda soatdagi "media" kaliti (BTInfo.isAudioOpen; iOS SDK'da mediaSwitchOpen) o'chiriladi,
+  // BT va avto-ulanish esa yoqiq qoladi (qo'ng'iroq soatda ishlashi uchun).
+  // setBTStatus yuboradigan baytlar (AAR'dan): [0xBD, 1, btOpen ? (autoCon ? 1 : 2) : 0, audio, p4 ? 2 : 1].
+  // Birinchi ikki parametr tartibi hujjatlanmagan, shuning uchun ikkalasiga ham true beriladi (tartib ahamiyatsiz).
+  // 4-parametrga SDK'ning o'zi ham doim false beradi.
+
+  @Volatile private var mediaOffSent = false
+
+  private fun btInfoListener(): IDeviceBTInfoListener = object : IDeviceBTInfoListener {
+    override fun onDeviceBTFunctionNotSupport() {
+      emitData("btInfo", "supported" to false)
+    }
+
+    override fun onDeviceBTInfoReadSuccess(info: BTInfo) = onBtInfo(info)
+
+    override fun onDeviceBTInfoReport(info: BTInfo) = onBtInfo(info)
+
+    override fun onDeviceBTInfoSettingSuccess(info: BTInfo) = onBtInfo(info)
+
+    override fun onDeviceBTInfoReadFailed() {
+      emitData("error", "op" to "readBTInfo", "message" to "Soatning Bluetooth holatini o'qib bo'lmadi")
+    }
+
+    override fun onDeviceBTInfoSettingFailed() {
+      emitData("error", "op" to "setBTStatus", "message" to "Soatning media kalitini o'chirib bo'lmadi")
+    }
+  }
+
+  private fun onBtInfo(info: BTInfo) {
+    emitData(
+      "btInfo",
+      "status" to info.status.name,
+      "btOpen" to info.isBTOpen,
+      "autoConnect" to info.isAutoCon,
+      "media" to info.isAudioOpen,
+      "paired" to info.isHavePairInfo,
+    )
+    // Bir ulanishda bir marta: foydalanuvchi soatning o'zida media'ni qayta yoqsa, unga qarshi kurashmaymiz.
+    if (!ready || !info.isBTOpen || !info.isAudioOpen || mediaOffSent) return
+    mediaOffSent = true
+    safe("setBTStatus") { manager.setBTStatus(true, true, false, false, writer("setBTStatus")) }
+  }
+
+  private fun keepMediaOnPhone() = safe("readBTInfo") {
+    if (!ready) return@safe
+    manager.readBTInfo(writer("readBTInfo"), btInfoListener())
   }
 
   // ---------------------------------------------------------------- qo'ng'iroq (sinov bosqichi)
@@ -2391,6 +2463,8 @@ class WatchController private constructor(context: Context) {
     private const val DEFAULT_PASSWORD = "0000"
     private const val ECG_GAIN = 20 // EcgUtil kuchaytirishi (vendor demo qiymati)
     private const val DISCONNECT_ALL_WAIT_MS = 4_000L // "hamma soatlarni uzish": tizim aloqalarni yopishini kutish
+    private const val BT_MEDIA_DELAY_MS = 2_000L // ulanishdagi dastlabki buyruqlardan keyin media kalitini tekshirish
+    private const val SOCIAL_SWITCH_DELAY_MS = 600L // "boshqa xabarlar" kaliti yoqilgach, xabar yuborishdan oldin
     private const val JL_ERR_VERSION_NOT_MATCH = 16896 // Jieli WatchError: "File information does not match"
     /** History sinxroni: JS'dagi tur nomi → SDK turi. */
     private val MANUAL_TYPES = mapOf(

@@ -3,8 +3,9 @@
 Manba: [api-field-names.pdf](api-field-names.pdf), backend jamoasidan, 2026-12-07.
 Ilovani backendga ulaganda (`sync/batch`, `history/*`, `sync/changes`, `ecg`) maydon nomlarini shu fayldan olish kerak.
 
-> **Diqqat:** repodagi [swiger.json](../swiger.json) (v0.1.0) **eski nomlarda**: `value`, `sys`, `tcho`, `rr`...
-> Yangi sxema backend'ning `/docs` sahifasida. Kod yozishdan oldin `swiger.json` ni yangilab olish kerak.
+> **2026-12-08:** repodagi [swiger.json](../swiger.json) yangilandi va endi shu fayldagi yangi nomlarda. Unga qo'shilgan:
+> oila (`/family/*`, tarixda `user_id`), uyqu va qadamlar (`history/sleep`, `history/steps`, `sync/*`), profil
+> maqsadlari (`step_goal`, `sleep_goal_min`), `GET /meta/metrics`. Versiya raqami hali `0.1.0`.
 
 ## Qoidalar
 
@@ -131,6 +132,34 @@ qiymatlarni `meta/metrics` dan tekshirish kerak.
   `ecg` esa `measurements[]` emas, alohida `ecg[]` ga ketadi.
 - Ilovada ba'zi qiymatlar matn ko'rinishida saqlanadi (`StoredReading.value: "126/82"`). API'ga son yuboriladi:
   `RawReading` yoki `nums` dan olinadi.
-- **Bizning backend hujjatlarimiz.** [docs/backend-sleep-steps.md](../docs/backend-sleep-steps.md) dagi `kcal`, `km`,
-  `steps` nomlari bu konvensiyaga mos emas. Taklif: `energy_kcal`, `distance_km`, `step_count`. `*_min` lar
-  (`total_min`, `deep_min`, ...) birlik qo'shimchasi qoidasiga mos keladi. O'zgartirish foydalanuvchi bilan kelishiladi.
+- **Uyqu va qadamlar** backendda nomlari o'zgargan holda qilindi (7-bo'lim). Server
+  [docs/backend-sleep-steps.md](../docs/backend-sleep-steps.md) dagi eski nomlarni ham input sifatida qabul qiladi,
+  lekin javoblar faqat yangi nomlarda. Ilova yangi nomlarda yuboradi.
+
+## 7. Qadamlar va uyqu (2026-12-08)
+
+**Qadamlar** (`StepsDayInput` / `StepsDayResponse`). Kalit `(user_id, day)`. Qayta kelsa, har bir maydon bo'yicha maksimum saqlanadi.
+
+| Bizning hujjat | **API** | Birlik |
+|---|---|---|
+| `steps` | **`step_count`** | qadam, 0–100 000 |
+| `kcal` | **`calories_kcal`** | kcal |
+| `km` | **`distance_km`** | km |
+| `slots` | **`steps_per_30min`** | aynan 48 ta, [0] = 00:00–00:30 |
+| `id`, `day`, `watch_device_id` | o'zgarmadi | `id` = `steps-YYYY-MM-DD` |
+
+**Uyqu** (`SleepInput` / `SleepResponse`). Bir xil `id` qayta kelsa, yozuv to'liq almashtiriladi.
+
+| Bizning hujjat | **API** |
+|---|---|
+| `total_min` | **`total_sleep_min`** |
+| `deep_min` / `light_min` / `rem_min` | **`deep_sleep_min`** / **`light_sleep_min`** / **`rem_sleep_min`** |
+| `quality` | **`quality_score`** |
+| `insomnia_times` | **`insomnia_count`** |
+| `first_deep_min` | **`first_deep_sleep_min`** |
+| `scores.deep` / `efficiency` / `fall_asleep` / `time` / `get_up` / `insomnia` | `scores.deep_score` / `efficiency_score` / `fall_asleep_score` / **`duration_score`** / `get_up_score` / `insomnia_score` |
+| `id`, `night`, `down_at`, `up_at`, `awake_min`, `wake_count`, `precise`, `stages` | o'zgarmadi |
+
+**Validatsiyada tekshirilishi kerak:** `temperature_c` da `multipleOf: 0.1` bor. Agar server Ajv'ni
+`multipleOfPrecision` siz ishlatsa, 36.3, 36.4, 36.8, 36.9 kabi qiymatlar rad etiladi (suzuvchi nuqta xatosi).
+Jonli serverda sinab ko'rish kerak.

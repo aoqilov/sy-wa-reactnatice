@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, View } from "react-native";
 
-import { CusButton, CusCard, CusDivider, CusSwitch, CusText } from "@/components/ui";
+import { CusButton, CusCard, CusDivider, CusEditButton, CusSwitch, CusText } from "@/components/ui";
 import type { TranslationKey } from "@/shared/i18n/translations";
 import { type Translate, useT } from "@/shared/i18n/use-t";
 
@@ -142,15 +142,20 @@ function Row({
   onToggle: () => void;
 }) {
   const t = useT();
+  // Eslatmalar tabidagidek: yuqorida nomi va kalit, pastda jadval va tahrirlash. Qatorni bosish ham tahrirlashni ochadi.
+  // O'chirish yo'q: bular soatning o'z eslatmalari (turlari soatda qat'iy), faqat yoqiladi/o'chiriladi.
   return (
-    <View className="flex-row items-center gap-3 px-4 py-3">
-      <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} className="flex-1 active:opacity-70">
-        <CusText className="font-semibold">{title}</CusText>
-        <CusText variant="caption" tone="muted">
+    <Pressable onPress={onPress} disabled={disabled} className="gap-1 px-4 py-3 active:opacity-70">
+      <View className="flex-row items-center gap-3">
+        <CusText className="flex-1 font-semibold">{title}</CusText>
+        <CusSwitch value={on} onValueChange={onToggle} disabled={disabled} />
+      </View>
+      <View className="flex-row items-center gap-3">
+        <CusText variant="caption" tone="muted" className="flex-1">
           {on ? subtitle : t("wrem.off")}
         </CusText>
-      </Pressable>
-      <CusSwitch value={on} onValueChange={onToggle} disabled={disabled} />
-    </View>
+        <CusEditButton label={title} onPress={onPress} disabled={disabled} />
+      </View>
+    </Pressable>
   );
 }

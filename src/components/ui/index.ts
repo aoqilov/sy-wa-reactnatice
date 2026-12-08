@@ -7,6 +7,7 @@ export { CusCard } from "./CusCard";
 export { CusCheckbox } from "./CusCheckbox";
 export { CusChip } from "./CusChip";
 export { CusDivider } from "./CusDivider";
+export { CusEditButton } from "./CusEditButton";
 export { CusEmptyState } from "./CusEmptyState";
 export { CusHealthCard, CusHealthValue } from "./CusHealthCard";
 export { CusImage } from "./CusImage";

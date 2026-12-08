@@ -34,9 +34,25 @@ object RoutineScheduler {
   private const val FIRE_OFFSET_MS = 5_000L
   private const val DAY_MINUTES = 24 * 60
 
-  private data class Routine(val key: String, val intervalMin: Int, val enabled: Boolean)
+  /**
+   * Tungi tanaffus (`quietOn`): kun boshidan `quietFrom` (kiradi) .. `quietTo` (kirmaydi) daqiqalarda o'lchanmaydi;
+   * `quietFrom > quietTo` — yarim tundan o'tadi (23:00–07:00). JS'dagi `inQuiet` (lib/schedule.ts) bilan bir xil.
+   */
+  private data class Routine(
+    val key: String,
+    val intervalMin: Int,
+    val enabled: Boolean,
+    val quietOn: Boolean = false,
+    val quietFrom: Int = 0,
+    val quietTo: Int = 0,
+  ) {
+    fun quiet(minute: Int): Boolean {
+      if (!quietOn || quietFrom == quietTo) return false
+      return if (quietFrom < quietTo) minute in quietFrom until quietTo else minute >= quietFrom || minute < quietTo
+    }
+  }
 
-  /** JS'dan: rutinalar ro'yxati ({key, intervalMin, enabled}). Saqlanadi va budilnik qayta qo'yiladi. */
+  /** JS'dan: rutinalar ro'yxati ({key, intervalMin, enabled, quietOn?, quietFrom?, quietTo?}). Saqlanadi va budilnik qayta qo'yiladi. */
   fun save(context: Context, routines: List<Map<String, Any?>>) {
     val array = JSONArray()
     for (r in routines) {
@@ -44,7 +60,15 @@ object RoutineScheduler {
       val interval = (r["intervalMin"] as? Number)?.toInt() ?: continue
       val enabled = r["enabled"] as? Boolean ?: continue
       if (interval <= 0) continue
-      array.put(JSONObject().put("key", key).put("intervalMin", interval).put("enabled", enabled))
+      array.put(
+        JSONObject()
+          .put("key", key)
+          .put("intervalMin", interval)
+          .put("enabled", enabled)
+          .put("quietOn", r["quietOn"] as? Boolean ?: false)
+          .put("quietFrom", (r["quietFrom"] as? Number)?.toInt() ?: 0)
+          .put("quietTo", (r["quietTo"] as? Number)?.toInt() ?: 0),
+      )
     }
     prefs(context).edit().putString(KEY_ROUTINES, array.toString()).apply()
     schedule(context)
@@ -63,7 +87,7 @@ object RoutineScheduler {
     val cal = Calendar.getInstance().apply { timeInMillis = at - FIRE_OFFSET_MS }
     // 24:00 (keyingi kun boshi) hamma interval uchun chegara.
     val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-    val keys = enabled.filter { minute % it.intervalMin == 0 }.map { it.key }
+    val keys = enabled.filter { minute % it.intervalMin == 0 && !it.quiet(minute) }.map { it.key }
     return (at - FIRE_OFFSET_MS) to keys
   }
 
@@ -111,20 +135,46 @@ object RoutineScheduler {
       val array = JSONArray(raw)
       (0 until array.length()).mapNotNull { i ->
         val o = array.optJSONObject(i) ?: return@mapNotNull null
-        Routine(o.optString("key"), o.optInt("intervalMin"), o.optBoolean("enabled"))
+        Routine(
+          o.optString("key"),
+          o.optInt("intervalMin"),
+          o.optBoolean("enabled"),
+          o.optBoolean("quietOn", false),
+          o.optInt("quietFrom", 0),
+          o.optInt("quietTo", 0),
+        )
       }
     } catch (e: Exception) {
       emptyList()
     }
   }
 
-  /** Eng yaqin to'r chegarasi (ms): har bir yoqiq rutina uchun keyingi bo'lak boshi, ularning eng kichigi. */
+  /**
+   * Rutinaning keyingi o'lchov daqiqasi (bugun boshidan; ertangisi 1440 dan katta): to'r har kuni 00:00 dan qayta
+   * boshlanadi, tanaffusdagi vaqtlar o'tkazib yuboriladi. Ikki kun ichida topilmasa (tanaffus butun kunni yopgan) —
+   * ertangi kun boshi: o'shanda qayta hisoblanadi.
+   */
+  private fun nextMinuteOf(r: Routine, minutes: Int): Int {
+    var m = (minutes / r.intervalMin + 1) * r.intervalMin
+    while (m < DAY_MINUTES) {
+      if (!r.quiet(m)) return m
+      m += r.intervalMin
+    }
+    m = 0
+    while (m < DAY_MINUTES) {
+      if (!r.quiet(m)) return DAY_MINUTES + m
+      m += r.intervalMin
+    }
+    return DAY_MINUTES
+  }
+
+  /** Eng yaqin o'lchov vaqti (ms): har bir yoqiq rutina uchun keyingi (tanaffusdan tashqari) to'r vaqti, eng kichigi. */
   private fun nextFireAt(routines: List<Routine>, now: Long): Long? {
     val enabled = routines.filter { it.enabled && it.intervalMin > 0 }
     if (enabled.isEmpty()) return null
     val cal = Calendar.getInstance().apply { timeInMillis = now }
     val minutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-    val nextMinute = enabled.minOf { r -> minOf((minutes / r.intervalMin + 1) * r.intervalMin, DAY_MINUTES) }
+    val nextMinute = enabled.minOf { r -> nextMinuteOf(r, minutes) }
     cal.set(Calendar.HOUR_OF_DAY, 0)
     cal.set(Calendar.MINUTE, 0)
     cal.set(Calendar.SECOND, 0)

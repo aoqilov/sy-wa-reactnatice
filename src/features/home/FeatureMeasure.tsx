@@ -11,6 +11,7 @@ import { useWatchConnection } from "@/shared/watch/watch-connection";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
 import type { Metric, MetricKey, MetricStatus } from "./api/get-metrics";
+import { BloodNormCard } from "./components/blood-norm-card";
 import { LowBatteryOverlay } from "./components/low-battery-overlay";
 import { MeasureCircle } from "./components/measure-circle";
 import { METRIC_COLORS } from "./constants/metric-colors";
@@ -122,9 +123,12 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
         {/* O'lchov nomi va me'yori: doira tepasida, katta (asosiy foydalanuvchilar 45+) */}
         <View className="items-center gap-1 px-6 pt-1">
           <CusText className="text-center text-2xl font-bold">{current.title}</CusText>
-          <CusText tone="muted" className="text-center">
-            {t("measure.page.norm", { v: current.normalRange })}
-          </CusText>
+          {/* Qon tahlilida beshta ko'rsatkich: me'yorlari doira ostidagi kartada, har biri alohida qatorda */}
+          {metricKey === "blood" ? null : (
+            <CusText tone="muted" className="text-center">
+              {t("measure.page.norm", { v: current.normalRange })}
+            </CusText>
+          )}
         </View>
 
         <View className="items-center gap-4 pb-6 pt-5">
@@ -154,6 +158,8 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
             </CusText>
           ) : null}
         </View>
+
+        {metricKey === "blood" ? <BloodNormCard rows={current.blood} /> : null}
 
         <TodayList metric={current} today={today} />
 

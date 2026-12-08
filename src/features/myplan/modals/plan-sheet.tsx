@@ -216,7 +216,7 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
       {editing ? (
         <CusButton
           title={t("plan.sheet.delete")}
-          variant="outline"
+          variant="danger"
           onPress={() => {
             onDelete(editing.key);
             onClose();

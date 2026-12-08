@@ -1,7 +1,8 @@
 import { router } from "expo-router";
+import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import { CusAccordion, CusButton, CusDivider, CusScrollView, CusText } from "@/components/ui";
+import { CusAccordion, CusButton, CusDivider, CusEditButton, CusScrollView, CusText } from "@/components/ui";
 import { clearFamily, FamilyEntryCard } from "@/features/family";
 import { useT } from "@/shared/i18n/use-t";
 
@@ -12,15 +13,19 @@ import { ThemeSwitcher } from "./components/theme-switcher";
 import { UiSizePicker } from "./components/ui-size-picker";
 import { useProfile } from "./hooks/use-profile";
 import { bmiCategoryKey, calcAge, calcBmi, GENDER_KEY } from "./lib/profile-utils";
+import { type BodyField, BodyValueSheet } from "./modals/body-value-sheet";
 
-/** Bo'lim ichidagi bitta qator: chapda nomi, o'ngda qiymati. */
-function InfoRow({ label, value }: { label: string; value: string }) {
+/** Bo'lim ichidagi bitta qator: chapda nomi, o'ngda qiymati (va tahrirlash tugmasi, berilsa). */
+function InfoRow({ label, value, onEdit }: { label: string; value: string; onEdit?: () => void }) {
   return (
     <View className="flex-row items-center justify-between gap-3 py-2.5">
       <CusText tone="muted" className="shrink">
         {label}
       </CusText>
-      <CusText className="shrink-0 text-right font-semibold">{value}</CusText>
+      <View className="shrink-0 flex-row items-center gap-3">
+        <CusText className="text-right font-semibold">{value}</CusText>
+        {onEdit ? <CusEditButton label={label} onPress={onEdit} /> : null}
+      </View>
     </View>
   );
 }
@@ -34,6 +39,13 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 export function FeatureProfile() {
   const t = useT();
   const { profile, loading, clear } = useProfile();
+  // Bo'y yoki vaznni tez o'zgartirish oynasi. nonce har ochilganda o'zgaradi: qoralama joriy qiymatdan boshlanadi.
+  const [bodySheet, setBodySheet] = useState<{ open: boolean; field: BodyField; nonce: number }>({
+    open: false,
+    field: "height",
+    nonce: 0,
+  });
+  const openBodySheet = (field: BodyField) => setBodySheet((s) => ({ open: true, field, nonce: s.nonce + 1 }));
 
   // Bu ekran faqat profil bo'lganda ochiladi (root layout himoyalaydi), lekin tur xavfsizligi uchun tekshiramiz.
   if (loading || !profile) {
@@ -76,9 +88,9 @@ export function FeatureProfile() {
         </CusAccordion>
 
         <CusAccordion title={t("profile.section.body")} subtitle={`${height} · ${weight}`} icon="pulse">
-          <InfoRow label={t("profile.height")} value={height} />
+          <InfoRow label={t("profile.height")} value={height} onEdit={() => openBodySheet("height")} />
           <CusDivider />
-          <InfoRow label={t("profile.weight")} value={weight} />
+          <InfoRow label={t("profile.weight")} value={weight} onEdit={() => openBodySheet("weight")} />
           <CusDivider />
           <InfoRow label={t("profile.bmi")} value={`${bmi} · ${t(bmiCategoryKey(bmi))}`} />
         </CusAccordion>
@@ -114,6 +126,13 @@ export function FeatureProfile() {
           />
         </View>
       </CusScrollView>
+
+      <BodyValueSheet
+        key={bodySheet.nonce}
+        field={bodySheet.field}
+        visible={bodySheet.open}
+        onClose={() => setBodySheet((s) => ({ ...s, open: false }))}
+      />
     </View>
   );
 }

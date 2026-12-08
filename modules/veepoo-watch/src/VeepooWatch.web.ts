@@ -19,7 +19,9 @@ class VeepooWatchWeb extends NativeModule<VeepooWatchEvents> {
   disconnect(): void {}
   disconnectAll(): void {}
   setBackgroundTexts(_texts: Record<string, string>): void {}
-  setRoutineSchedule(_routines: { key: string; intervalMin: number; enabled: boolean }[]): void {}
+  setRoutineSchedule(
+    _routines: { key: string; intervalMin: number; enabled: boolean; quietOn?: boolean; quietFrom?: number; quietTo?: number }[],
+  ): void {}
   setRoutineLast(_key: string, _value: string, _at: number): void {}
 
   readBattery(): void {}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useWatchConnection } from "@/shared/watch/watch-connection";
 
+import { myplanDemo } from "../api/myplan-demo";
 import {
   type HealthRemind,
   type HeartWarning,
@@ -23,7 +24,8 @@ const READ_DELAY_MS = 1_200;
  */
 export function useWatchReminders(active: boolean) {
   const { status } = useWatchConnection();
-  const connected = status === "ready";
+  // Soatsiz dev (web, Expo Go): namuna ma'lumot "ulangan soat"dan kelgandek ko'rsatiladi.
+  const connected = status === "ready" || myplanDemo();
   const [data, setData] = useState<WatchReminders | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
