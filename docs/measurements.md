@@ -184,8 +184,10 @@ chiqarardi. Endi ikkala nom ham o'qiladi.
   (30–43 °C) natija bo'ladi, 0.1 aniqlik bilan.
 - **Holatlar** (vendor demo `BodyTemperatureDetectActivity` bo'yicha):
   - `oprate`: 0 — soatda funksiya yo'q (`tempNoData`); 2 — o'lchov to'xtagan (e'tiborga olinmaydi).
-  - `deviceState`: 0 va 7 — qiymat yaroqli; 1–6 — band (3 marta → `busy`); 8 — batareya past; 9 — datchik xatosi
-    (3 marta → `tempSensor`).
+  - `deviceState`: 0 va 7 — qiymat yaroqli; 1–6 — band (3 marta → `busy`); 8 — batareya past; 9 — soat taqilmagan
+    (3 marta → `notWorn`). Vendor demo 9 ni "sensor xatosi" deydi, lekin iOS SDK shu kodni
+    `VPTemperatureTestStateNotWear = 0x09` deb ataydi (2026-12-09 dan `notWorn`, soatda tekshirilishi kerak).
+  - O'lchov oxirida yaroqli qiymat bo'lmasa: o'lchov davomida 9 kelgan bo'lsa `notWorn`, aks holda `tempSensor`.
 - **Taymerlar:** 15 s jimlik yoki 120 s chegara → `tempNoData`.
 - **Holat:** < 35.5 juda past, < 36.1 past, 36.1–37.2 normal, ≤ 38 biroz yuqori, > 38 yuqori.
 

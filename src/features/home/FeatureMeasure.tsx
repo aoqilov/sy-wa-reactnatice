@@ -22,6 +22,7 @@ import { useMetrics } from "./hooks/use-metrics";
 import { localizeLabel } from "./lib/labels";
 import type { StoredReading } from "./lib/readings";
 import { MetricGuideSheet } from "./modals/metric-guide-sheet";
+import { NotWornDialog } from "./modals/not-worn-dialog";
 import { PositionCheckSheet } from "./modals/position-check-sheet";
 
 const STATUS_TONE: Record<MetricStatus, "success" | "warning" | "danger"> = {
@@ -86,7 +87,7 @@ function MetricPage({ metricKey }: { metricKey: string }) {
 }
 
 function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: MetricKey }) {
-  const { readings, current, measuring, progress, display, hint, error, start, cancel } = useMeasurement(
+  const { readings, current, measuring, progress, display, hint, error, notWorn, dismissError, start, cancel } = useMeasurement(
     metrics,
     metricKey,
   );
@@ -167,7 +168,7 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
             </CusText>
           ) : null}
 
-          {/* Soat o'lchovni yakunlay olmasa (taqilmagan, band, aloqa uzilgan ...) sababi shu yerda */}
+          {/* Soat o'lchovni yakunlay olmasa (band, aloqa uzilgan ...) sababi shu yerda. Taqilmagan — alohida oynada. */}
           {error ? (
             <CusText variant="caption" tone="danger" className="px-6 text-center">
               {error}
@@ -192,6 +193,8 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
       {lowBattery ? <LowBatteryOverlay battery={battery} min={MIN_BATTERY} /> : null}
 
       <MetricGuideSheet metric={current} visible={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      <NotWornDialog visible={notWorn} onClose={dismissError} />
 
       {needsPositionCheck ? (
         <PositionCheckSheet

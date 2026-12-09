@@ -516,11 +516,14 @@ export function startMeasure(key: MeasureKey, handlers: MeasureHandlers): () => 
 
     case "temperature": {
       // Vendor demo (BodyTemperatureDetectActivity.java) bo'yicha: `progress == 100` — o'lchov tugadi;
-      // `deviceState` 0 va 7 — qiymat yaroqli, 1-6 — band, 8 — batareya past, 9 — sensor xatosi;
+      // `deviceState` 0 va 7 — qiymat yaroqli, 1-6 — band, 8 — batareya past, 9 — soat taqilmagan;
       // `oprate` 0 — qo'llab-quvvatlanmaydi, 2 — o'lchash to'xtagan.
+      // 9: demo uni "sensor xatosi" deydi, iOS SDK esa aynan shu kodni `VPTemperatureTestStateNotWear = 0x09` deb
+      // ataydi. Taqilmagan soat havo yoki stol haroratini o'lchaydi, shuning uchun bunday natija saqlanmaydi.
       let last: number | undefined;
       let busy = 0;
-      let sensor = 0;
+      let notWorn = 0; // ketma-ket 9 holati
+      let notWornSeen = false;
       let idle: ReturnType<typeof setTimeout> | undefined;
       const touch = () => {
         cancelLater(idle);
@@ -538,7 +541,8 @@ export function startMeasure(key: MeasureKey, handlers: MeasureHandlers): () => 
         const state = typeof e.deviceState === "number" ? e.deviceState : 0;
         if (state === 8) return fail("lowBattery");
         if (state === 9) {
-          if (++sensor >= 3) fail("tempSensor");
+          notWornSeen = true;
+          if (++notWorn >= 3) fail("notWorn");
           return;
         }
         if (state >= 1 && state <= 6) {
@@ -546,12 +550,12 @@ export function startMeasure(key: MeasureKey, handlers: MeasureHandlers): () => 
           return;
         }
         busy = 0;
-        sensor = 0;
+        notWorn = 0;
         const percent = typeof e.progress === "number" ? e.progress : 0;
         const t = inRange(e.temp, 30, 43);
         if (t !== undefined) last = t;
         if (percent >= 100) {
-          if (last === undefined) return fail("tempSensor");
+          if (last === undefined) return fail(notWornSeen ? "notWorn" : "tempSensor");
           return done({ key, value: Math.round(last * 10) / 10 });
         }
         progress(percent / 100, last ?? null);

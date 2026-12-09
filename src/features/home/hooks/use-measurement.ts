@@ -7,6 +7,7 @@ import { getWatchConnection } from "@/shared/watch/watch-connection";
 import {
   canMeasure,
   isMeasuring,
+  type MeasureError,
   type MeasureHandlers,
   type MeasureProgress,
   startMeasure,
@@ -86,7 +87,8 @@ export function useMeasurement(metrics: Metric[], initialKey: MetricKey = "pulse
   const t = useT();
   const [selectedKey, setSelectedKey] = useState<MetricKey>(initialKey);
   const [run, setRun] = useState<Run | null>(null); // null = o'lchanmayapti
-  const [error, setError] = useState<string | null>(null);
+  // Xato matni va (soatdan kelgan bo'lsa) kodi: "taqilmagan" sahifada alohida oyna bilan ko'rsatiladi.
+  const [error, setError] = useState<{ code: MeasureError | null; text: string } | null>(null);
   const [readings, setReadings] = useState<StoredReading[]>([]);
   const readingsRef = useRef<StoredReading[]>([]);
   const cancelRef = useRef<(() => void) | null>(null);
@@ -163,7 +165,7 @@ export function useMeasurement(metrics: Metric[], initialKey: MetricKey = "pulse
           begin((h) => startOnWatchManual(key, h), key, true);
           return;
         }
-        setError(t(`measure.error.${code}`));
+        setError({ code, text: t(`measure.error.${code}`) });
       },
     });
   };
@@ -184,17 +186,21 @@ export function useMeasurement(metrics: Metric[], initialKey: MetricKey = "pulse
     progress: run?.progress ?? 0,
     display: run ? liveDisplay(selectedKey, run, t) : null, // doira ichidagi qiymat va izoh (o'lchash paytida)
     hint: run?.hint ? t(`measure.hint.${run.hint}`) : null, // o'lchash davomidagi ogohlantirish (xato emas)
-    error,
+    /** Doira ostidagi qizil yozuv. "Taqilmagan" bu yerda emas: u `notWorn` oynasida. */
+    error: error && error.code !== "notWorn" ? error.text : null,
+    /** Soat taqilmagani uchun o'lchov to'xtadi (natija saqlanmadi): "Yopish" li oyna ochiq turadi. */
+    notWorn: error?.code === "notWorn",
+    dismissError: () => setError(null),
     start: () => {
       if (run) return;
       setError(null);
       // Soat bir ishni bajaradi: Rejam rutinasi hozir o'lchayotgan bo'lsa, parallel boshlamaymiz.
       if (isMeasuring()) {
-        setError(t("measure.error.busy"));
+        setError({ code: "busy", text: t("measure.error.busy") });
         return;
       }
       if (!canMeasure(selectedKey)) {
-        setError(t("measure.unsupported"));
+        setError({ code: null, text: t("measure.unsupported") });
         return;
       }
       begin((handlers) => startMeasure(selectedKey, handlers), selectedKey, false);
