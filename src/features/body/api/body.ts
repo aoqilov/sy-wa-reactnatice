@@ -1,5 +1,6 @@
 import { loadReadings } from "@/features/home/lib/readings";
 import { getJSON, setJSON } from "@/shared/storage/storage";
+import { watchDemo } from "@/shared/watch/demo";
 import { isMeasuring, parseBodyParts, type BodyParts } from "@/shared/watch/measure";
 import { getWatchConnection } from "@/shared/watch/watch-connection";
 import { logWatch } from "@/shared/watch/watch-log";
@@ -24,9 +25,9 @@ const MAX_WATCH = 200;
 const DUPLICATE_MS = 3 * 60 * 1000;
 const REPLY_MS = 15_000;
 
-/** Expo Go / soatsiz dev: namunaviy ma'lumot bilan dizaynni ko'rish uchun. */
+/** Soatsiz dev (web yoki Expo Go): namunaviy ma'lumot bilan dizaynni ko'rish uchun (shared/watch/demo.ts). */
 export function bodyDemo(): boolean {
-  return __DEV__ && !watchModule;
+  return watchDemo();
 }
 
 /** Soatdagi tarixni o'qish (yangi native build'da bor). */

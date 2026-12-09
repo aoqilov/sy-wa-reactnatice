@@ -9,7 +9,7 @@ import { stepDayKey } from "@/shared/watch/step-history";
 import { useActivityGoals } from "../hooks/use-activity";
 import { useStepHistory } from "../hooks/use-step-history";
 import { formatInt } from "../lib/format";
-import { STEP_COLOR } from "./step-charts";
+import { STEP_COLOR } from "../lib/colors";
 
 const DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;

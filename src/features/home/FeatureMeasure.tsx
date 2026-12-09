@@ -5,8 +5,10 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { CusButton, CusPageHeader, CusScrollView, CusText } from "@/components/ui";
 import { EcgLiveStrip } from "@/features/ecg";
+import { WatchRequiredCard } from "@/features/watch";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
+import { CONNECT_SUPPORTED, openWatchConnect } from "@/shared/watch/connect-prompt";
 import { useWatchConnection } from "@/shared/watch/watch-connection";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
@@ -91,9 +93,13 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
   const t = useT();
   const primary = useThemeColor("primary", "#1E6FEB");
   const tabBarSpace = useTabBarSpace();
-  const { battery } = useWatchConnection();
-  // Batareya hali o'qilmagan bo'lsa (null) bloklamaymiz: ulangan zahoti sahifa bekorga yopilmasin.
-  const lowBattery = LOW_BATTERY_METRICS.includes(metricKey) && battery !== null && battery < MIN_BATTERY;
+  const { battery, status } = useWatchConnection();
+  // Soat ulanmagan: "Boshlash" o'lchash o'rniga "Soatni ulang" oynasini ochadi (tepada karta ham turadi).
+  const needWatch = CONNECT_SUPPORTED && status !== "ready";
+  // Batareya hali o'qilmagan bo'lsa (null) bloklamaymiz: ulangan zahoti sahifa bekorga yopilmasin. Uzilgan soatning
+  // eski qiymati bo'yicha ham bloklamaymiz.
+  const lowBattery =
+    !needWatch && LOW_BATTERY_METRICS.includes(metricKey) && battery !== null && battery < MIN_BATTERY;
   const [guideOpen, setGuideOpen] = useState(false);
   const [positionOpen, setPositionOpen] = useState(false);
   const needsPositionCheck = POSITION_CHECK_METRICS.includes(metricKey);
@@ -131,13 +137,23 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
           )}
         </View>
 
+        <WatchRequiredCard description="watch.needed.measure" className="mx-4 mt-4" />
+
         <View className="items-center gap-4 pb-6 pt-5">
           <MeasureCircle
             metric={current}
             measuring={measuring}
             progress={progress}
             display={display}
-            onStart={lowBattery ? () => {} : needsPositionCheck ? () => setPositionOpen(true) : start}
+            onStart={
+              needWatch
+                ? openWatchConnect
+                : lowBattery
+                  ? () => {}
+                  : needsPositionCheck
+                    ? () => setPositionOpen(true)
+                    : start
+            }
             onCancel={cancel}
           />
 

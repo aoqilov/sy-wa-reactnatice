@@ -1,4 +1,5 @@
 import { getJSON, setJSON } from "@/shared/storage/storage";
+import { watchDemo } from "@/shared/watch/demo";
 import { isMeasuring } from "@/shared/watch/measure";
 import { getWatchConnection } from "@/shared/watch/watch-connection";
 import { loadWatchHistory } from "@/shared/watch/watch-history";
@@ -81,9 +82,9 @@ export const dateKey = (ms: number) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-/** Dev rejimi va soat moduli yo'q (Expo Go): UI ustida ishlash uchun namuna kechalar ko'rsatiladi. */
+/** Soatsiz dev (web yoki Expo Go): UI ustida ishlash uchun namuna kechalar ko'rsatiladi (shared/watch/demo.ts). */
 export function sleepDemo(): boolean {
-  return __DEV__ && !watchModule;
+  return watchDemo();
 }
 
 /** O'rnatilgan APK uyquni o'qiy oladimi (eski build'da yo'q). Expo Go'da (dev) namuna rejimi. */

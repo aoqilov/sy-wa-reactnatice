@@ -4,12 +4,13 @@ import { ActivityIndicator, View } from "react-native";
 import { CusButton, CusCard, CusEmptyState, CusMenuTabs, CusScrollView, CusText } from "@/components/ui";
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import { useMetrics } from "@/features/home/hooks/use-metrics";
+import { WatchRequiredOverlay } from "@/features/watch";
 import type { TranslationKey } from "@/shared/i18n/translations";
 import { useT } from "@/shared/i18n/use-t";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
 import { myplanDemo } from "./api/myplan-demo";
-import type { SendFailure } from "./api/plans";
+import { PLAN_EXCLUDED, type SendFailure } from "./api/plans";
 import type { Reminder } from "./api/reminders";
 import { PlanCard } from "./components/plan-card";
 import { RemindersSection } from "./components/reminders-section";
@@ -100,7 +101,7 @@ export function FeatureMyPlan() {
   }
 
   const planned = (key: MetricKey) => p.plans.some((x) => x.key === key);
-  const canAdd = p.caps.some((c) => !planned(c.key));
+  const canAdd = p.caps.some((c) => !planned(c.key) && !PLAN_EXCLUDED.includes(c.key));
   const failedTitles = p.error?.keys
     .map((k) => metrics.find((m) => m.key === k)?.title)
     .filter(Boolean)
@@ -248,6 +249,9 @@ export function FeatureMyPlan() {
           </>
         )}
       </CusScrollView>
+
+      {/* Soat ulanmagan bo'lsa butun sahifa (tablar ham) ustida xira fon va "Soat ulanmagan" (header va tab bar ochiq) */}
+      <WatchRequiredOverlay description="watch.needed.myplan" />
 
       <PlanSheet
         key={sheet.nonce}

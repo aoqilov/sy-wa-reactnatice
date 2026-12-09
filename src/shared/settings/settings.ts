@@ -6,7 +6,7 @@ import { getJSON, setJSON } from "@/shared/storage/storage";
 
 export type ThemeMode = "system" | "light" | "dark";
 export type Language = "uz" | "ru" | "uz-Cyrl"; // lotin, rus, kirill (o'zbekcha)
-export type UiSize = "small" | "medium" | "large" | "xlarge";
+export type UiSize = "small" | "medium" | "large"; // "Juda katta" (1.3) 2026-12-09 da olib tashlandi
 
 export type Settings = {
   language: Language;
@@ -15,7 +15,7 @@ export type Settings = {
 };
 
 export const LANGUAGES: Language[] = ["uz", "ru", "uz-Cyrl"];
-export const UI_SIZES: UiSize[] = ["small", "medium", "large", "xlarge"];
+export const UI_SIZES: UiSize[] = ["small", "medium", "large"];
 export const THEME_MODES: ThemeMode[] = ["system", "light", "dark"];
 
 // Har bir o'lcham `rem` ni shuncha marta kattalashtiradi/kichraytiradi ("medium" — hozirgi ko'rinish).
@@ -23,7 +23,6 @@ export const UI_SCALE: Record<UiSize, number> = {
   small: 0.9,
   medium: 1,
   large: 1.15,
-  xlarge: 1.3,
 };
 
 // NativeWind'da rem: native'da 14, web'da brauzerning 16 si.
@@ -65,9 +64,11 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
 
 export async function loadSettings() {
   const stored = await getJSON<Partial<Settings>>(STORAGE_KEY);
+  // Eski "Juda katta" tanlagan foydalanuvchi standartga emas, eng yaqiniga ("Katta") o'tadi.
+  const storedSize: unknown = stored?.uiSize === ("xlarge" as string) ? "large" : stored?.uiSize;
   const settings: Settings = {
     language: pick(stored?.language, LANGUAGES, DEFAULTS.language),
-    uiSize: pick(stored?.uiSize, UI_SIZES, DEFAULTS.uiSize),
+    uiSize: pick(storedSize, UI_SIZES, DEFAULTS.uiSize),
     theme: pick(stored?.theme, THEME_MODES, DEFAULTS.theme),
   };
   apply(settings);

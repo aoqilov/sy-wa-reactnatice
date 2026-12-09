@@ -43,6 +43,12 @@ const WATCH_TYPE: Partial<Record<MetricKey, string>> = {
   blood: "BLOOD_COMPOSITION",
 };
 
+/**
+ * Yangi rejaga qo'yilmaydigan o'lchovlar. Nasosli bosim yo'q (2026-12-08, foydalanuvchi qarori, Rutinalar bilan bir xil:
+ * api/routines.ts ROUTINE_KEYS). Soatda avvaldan turgan bosim rejasi ro'yxatda ko'rinadi, tahrirlanadi va o'chiriladi.
+ */
+export const PLAN_EXCLUDED: readonly MetricKey[] = ["pressurePump"];
+
 const KEYS_STORAGE = "myplan.keys.v1";
 const DAY_END = 1439; // 23:59
 const RESULT_TIMEOUT_MS = 8_000;

@@ -7,7 +7,7 @@ import type { Metric, MetricKey } from "@/features/home/api/get-metrics";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
-import { Plan, PlanCapability } from "../api/plans";
+import { Plan, PLAN_EXCLUDED, PlanCapability } from "../api/plans";
 import { DAY_END, hhmm, intervalShort, intervalText, perDay, windowText } from "../lib/schedule";
 
 const PREFERRED = [5, 10, 15, 30, 60, 120, 180, 240]; // tayyor intervallar (daqiqa), soat qadamiga moslab olinadi
@@ -64,7 +64,10 @@ export function PlanSheet({ visible, onClose, metrics, plans, caps, editingKey, 
 
   const itemWidth = (width - PADDING * 2 - GAP) / 2;
   const selected = metrics.find((m) => m.key === selectedKey);
-  const selectable = metrics.filter((m) => caps.some((c) => c.key === m.key));
+  // Tahrirlanayotgan reja istisno bo'lsa ham ko'rinadi (soatda avvaldan turgan bosim rejasi o'chirilishi uchun).
+  const selectable = metrics.filter(
+    (m) => caps.some((c) => c.key === m.key) && (m.key === editingKey || !PLAN_EXCLUDED.includes(m.key)),
+  );
 
   const stepInterval = (dir: 1 | -1) => setIntervalMin(snap(intervalValue + dir * step, step));
   const moveStart = (dir: 1 | -1) => setStart(Math.max(minStart, Math.min(endValue - WINDOW_STEP, startValue + dir * WINDOW_STEP)));

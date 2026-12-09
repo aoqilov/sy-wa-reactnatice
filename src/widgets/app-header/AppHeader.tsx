@@ -6,13 +6,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CusImage, CusText } from "@/components/ui";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
+import { CONNECT_SUPPORTED, openWatchConnect } from "@/shared/watch/connect-prompt";
 
 import { BatteryIndicator } from "./battery-indicator";
 import { useWatchStatus } from "./use-watch-status";
 
 const LOGO = require("../../../assets/images/logo.png");
 
-// Hamma sahifada ko'rinadigan yuqori panel (bosilsa Watch sahifasi ochiladi):[logo  synapse-watch ........ soat modeli  batareya%]
+// Hamma sahifada ko'rinadigan yuqori panel: [logo  synapse-watch ........ soat modeli  batareya%]. Bosilsa: soat ulangan
+// bo'lsa "Soat ma'lumotlari" (/watch), ulanmagan bo'lsa "Soatni ulang" oynasi (ilova soatsiz ham ishlaydi).
 export function AppHeader() {
   const insets = useSafeAreaInsets();
   const { connected, connecting, model, battery } = useWatchStatus();
@@ -25,7 +27,7 @@ export function AppHeader() {
       accessibilityRole="button"
       accessibilityLabel={t("home.openWatch")}
       // `navigate`: tab'lar orasida o'tadi (push kabi ustiga yangi nusxa qo'shmaydi)
-      onPress={() => router.navigate("/watch")}
+      onPress={() => (connected || !CONNECT_SUPPORTED ? router.navigate("/watch") : openWatchConnect())}
       className="flex-row items-center justify-between border-b border-border bg-surface px-4 pb-3"
       style={{ paddingTop: insets.top + 8 }}
     >

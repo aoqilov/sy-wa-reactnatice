@@ -1,6 +1,6 @@
 import Octicons from "@expo/vector-icons/Octicons";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Platform, ScrollView, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CusButton, CusCard, CusImage, CusListItem, CusText } from "@/components/ui";
@@ -36,9 +36,9 @@ function openBluetoothSettings() {
   }
 }
 
-// Soat ulanmaguncha butun ilovani to'sib turadigan to'liq ekranli sahifa (widgets/watch-gate).
-// Soatni Bluetooth orqali topib ulaydi.
-export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
+// "Soatni ulang" — to'liq ekranli oyna (widgets/watch-gate): soatni Bluetooth orqali topib ulaydi. Ilovani to'smaydi:
+// `onClose` (tepadagi X) bilan yopiladi, soat ulangach o'zi yopiladi.
+export function WatchConnectScreen({ onClose }: { onClose: () => void }) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const { status, message, reason } = useWatchConnection();
@@ -74,9 +74,21 @@ export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
     <ScrollView
       className="flex-1 bg-background"
       contentContainerClassName="items-center gap-3 px-6"
-      contentContainerStyle={{ paddingTop: insets.top + 40, paddingBottom: insets.bottom + 32 }}
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 }}
       keyboardShouldPersistTaps="handled"
     >
+      <View className="w-full flex-row justify-end">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
+          onPress={onClose}
+          hitSlop={8}
+          className="h-11 w-11 items-center justify-center rounded-full active:bg-surface-alt"
+        >
+          <Octicons name="x" size={24} color={muted} />
+        </Pressable>
+      </View>
+
       {/* Sahifa boshida: telefonga ulangan hamma soatlarni uzish (soat boshqa telefon/ilovaga ulanib qolganda) */}
       {!unavailable ? (
         <View className="mb-4 w-full gap-2 rounded-2xl border border-border bg-surface p-3">
@@ -137,10 +149,6 @@ export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
           <CusText tone="danger" className="text-center">
             {t("watchConnect.unavailable")}
           </CusText>
-          {/* Faqat dev'da (Expo Go'da modul yo'q): UI ustida ishlash uchun. Release'da bu tugma yo'q. */}
-          {__DEV__ && onDevSkip ? (
-            <CusButton title={t("watchConnect.devSkip")} variant="outline" onPress={onDevSkip} />
-          ) : null}
         </View>
       ) : connecting ? (
         <View className="mt-4 w-full gap-3">
@@ -241,7 +249,7 @@ export function WatchConnectScreen({ onDevSkip }: { onDevSkip?: () => void }) {
         </View>
       )}
 
-      {/* Diagnostika: soat ulanmagan paytda header (va `/watch` jurnali) to'siq ostida qoladi, shuning uchun jurnal shu yerda */}
+      {/* Diagnostika: ulanish jurnali shu yerda ham (to'liq jurnal `/watch` sahifasida) */}
       <View className="mt-4 w-full gap-1">
         <CusButton
           title={showLog ? t("watchConnect.hideLog") : t("watchConnect.showLog")}

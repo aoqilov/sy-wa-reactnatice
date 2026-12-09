@@ -200,7 +200,7 @@ export function reconnectWatch() {
   }, 2000);
 }
 
-/** Soatni Bluetooth'dan uzadi. Natijada "disconnected" hodisasi keladi va ilovani "Soatni ulang" ekrani to'sadi. */
+/** Soatni Bluetooth'dan uzadi. Natijada "disconnected" hodisasi keladi: ilova soatsiz rejimda ishlayveradi. */
 export function disconnectWatch() {
   try {
     watchModule?.disconnect();

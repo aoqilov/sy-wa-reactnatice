@@ -1,10 +1,8 @@
-import { Platform } from "react-native";
-
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import type { TranslationKey } from "@/shared/i18n/translations";
 import { currentT } from "@/shared/i18n/use-t";
+import { watchDemo } from "@/shared/watch/demo";
 
-import watchModule from "../../../../modules/veepoo-watch";
 import type { Reminder, ReminderResult } from "./reminders";
 import type { Routine } from "./routines";
 import type { HealthRemind, HeartWarning, LongSeat, Result, WatchReminders } from "./watch-reminders";
@@ -14,12 +12,9 @@ import type { HealthRemind, HeartWarning, LongSeat, Result, WatchReminders } fro
 // o'chirish va yoqish/o'chirish ishlaydi, sahifa qayta yuklansa boshlang'ich holatga qaytadi. Soatga hech narsa
 // yuborilmaydi, release build'ga ta'sir qilmaydi.
 
-/**
- * Dev va soat yo'q: web'da modul bor, lekin bo'sh stub (VeepooWatch.web.ts), Expo Go'da modul umuman yo'q.
- * Boshqa demolar (uyqu, qadam, tana) faqat `!watchModule` ni tekshiradi, shuning uchun web'da ishlamaydi.
- */
+/** Soatsiz dev (web yoki Expo Go): qadam, uyqu, tana demolari bilan bir xil shart (shared/watch/demo.ts). */
 export function myplanDemo(): boolean {
-  return __DEV__ && (Platform.OS === "web" || !watchModule);
+  return watchDemo();
 }
 
 /** Soat javobiga o'xshash kechikish: "o'qilmoqda" holati ham ko'rinsin. */

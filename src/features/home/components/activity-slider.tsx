@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { type ReactElement, useState } from "react";
 import { FlatList, useWindowDimensions, View } from "react-native";
 
-import { useActivityGoals, useTodayActivity } from "@/features/activity";
+import { useActivityGoals, useTodayActivity, useYesterdaySteps } from "@/features/activity";
 import { SleepSlide, useSleep } from "@/features/sleep";
 
 import { StepsSlide } from "./steps-slide";
@@ -19,6 +19,8 @@ export function ActivitySlider() {
   const [index, setIndex] = useState(0);
 
   const activity = useTodayActivity();
+  // Kecha shu vaqtgacha: bugungi qiymat o'qilgan paytga nisbatan (Bugungi faollik kartasida solishtirish).
+  const yesterday = useYesterdaySteps(activity.today?.at ?? null);
   const { goals, save: saveGoals } = useActivityGoals();
   const sleep = useSleep();
 
@@ -29,6 +31,7 @@ export function ActivitySlider() {
       render: () => (
         <StepsSlide
           today={activity.today}
+          yesterday={yesterday}
           goals={goals}
           ready={activity.ready}
           width={slideWidth}

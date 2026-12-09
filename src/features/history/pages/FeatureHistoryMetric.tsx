@@ -32,7 +32,7 @@ export function FeatureHistoryMetric({ metric, period, person }: Props) {
 }
 
 function MetricHistory({ metric, period: initial, person }: Props) {
-  const [period, setPeriod] = useState<Period>(isPeriod(initial) ? initial : "7d");
+  const [period, setPeriod] = useState<Period>(isPeriod(initial) ? initial : "today");
   // Qarindosh ko'rish huquqi olib tashlangan bo'lsa, ma'lumot bo'sh keladi ("noma'lum o'lchov").
   const relative = useWatchedPerson(person);
   const { summaries, loading, now } = useHistory(period, { sync: false, person: person ?? null });
