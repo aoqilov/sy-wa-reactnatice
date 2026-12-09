@@ -73,7 +73,11 @@ const SYNCED_AT_KEY = "sleep.syncedAt";
 const KEEP_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IDLE_MS = 10_000;
-const MAX_MS = 60_000;
+/**
+ * Umumiy chegara. iOS uyquni soatdagi hamma ma'lumot SDK bazasiga o'qilgandan keyin beradi (2 daqiqagacha); shu vaqt
+ * ichida har 4 s da `{syncing: true}` keladi (jimlik taymeri yangilanadi). Android odatda bir necha soniyada tugatadi.
+ */
+const MAX_MS = 130_000;
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const pad = (n: number) => String(n).padStart(2, "0");

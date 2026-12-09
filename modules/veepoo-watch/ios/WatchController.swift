@@ -327,14 +327,18 @@ final class WatchController {
       "bloodPressure": flag(int(kvc(m, "bloodPressureType"))),
       "temperature": flag(int(kvc(m, "temperatureType"))),
       "precisionSleep": (int(kvc(m, "sleepType")) ?? 0) == 0 ? "UNSUPPORT" : "SUPPORT",
-      "autoMeasure": "SUPPORT",
+      // Soat intervalli avto-o'lchash jadvalini qo'llaydimi (SDK: "0 — qo'llamaydi"). S105/E500 qo'llamaydi: Android'dagi
+      // kabi UNSUPPORT bo'lsa Rejam rutinalarni ilovaning o'zi yuritadi. Avval doim "SUPPORT" edi: Rejam soatdan jadval
+      // so'rardi, javob kelmasdi ("Soat jadvali o'qilmadi") va "Qo'shish" tugmasi chiqmasdi.
+      "autoMeasure": flag(int(kvc(m, "autoMonitSwitchType"))),
       "textImagePush": flag(int(kvc(m, "textAndImageTransmissionType"))),
     ])
     log(
       "[device] mac=\(m.deviceAddress ?? "-") bpType=\(int(kvc(m, "bloodPressureType")) ?? -1) " +
         "cpu=\(int(kvc(m, "CPUType")) ?? -1) sleep=\(int(kvc(m, "sleepType")) ?? -1) saveDays=\(watchDays) " +
         "hrvTest=\(int(kvc(m, "isSupportHRVTest")) ?? -1) stress=\(int(kvc(m, "stressType")) ?? -1) " +
-        "healthGlance=\(int(kvc(m, "healthGlanceType")) ?? -1) manual=\(int(kvc(m, "supportManualTestType")) ?? -1)"
+        "healthGlance=\(int(kvc(m, "healthGlanceType")) ?? -1) manual=\(int(kvc(m, "supportManualTestType")) ?? -1) " +
+        "autoMonit=\(int(kvc(m, "autoMonitSwitchType")) ?? -1)"
     )
   }
 
@@ -839,22 +843,36 @@ final class WatchController {
   // bo'yicha bazadan oladi. Android'dagi "dailyData" {records} shakli shu yerda yasaladi.
 
   private var dataSyncWaiters: [(Bool) -> Void] = []
+  private var dataSyncProgress: [() -> Void] = []
+  private var dataSyncBeat = 0
   private var lastDataSync: Date?
 
   /// Soatdagi barcha kunlik ma'lumotni SDK bazasiga o'qiydi (bir vaqtda bitta o'qish; 60 s ichida qayta o'qimaydi).
-  private func syncAllData(_ done: @escaping (Bool) -> Void) {
+  /// O'qish 2 daqiqagacha cho'ziladi, JS esa javobni 10-15 s jimlikdan keyin tashlab ketadi (uyqu, Tarix, tana
+  /// tarkibi "soat javob bermadi" bo'lardi). Shuning uchun o'qish davomida [progress] darhol va har 4 s da chaqiriladi:
+  /// chaqiruvchi JS'ga `{syncing: true}` hodisasini yuboradi, JS kutishda davom etadi.
+  private func syncAllData(progress: (() -> Void)? = nil, _ done: @escaping (Bool) -> Void) {
     if let last = lastDataSync, Date().timeIntervalSince(last) < 60 { return done(true) }
     dataSyncWaiters.append(done)
+    if let progress = progress {
+      dataSyncProgress.append(progress)
+      progress()
+    }
     guard dataSyncWaiters.count == 1 else { return }
     var finished = false
+    dataSyncBeat += 1
+    let beat = dataSyncBeat
     let finish = { [weak self] (ok: Bool) in
       guard let self = self, !finished else { return }
       finished = true
+      self.dataSyncBeat += 1 // yurak urishi to'xtaydi
       if ok { self.lastDataSync = Date() }
       let waiters = self.dataSyncWaiters
       self.dataSyncWaiters = []
+      self.dataSyncProgress = []
       waiters.forEach { $0(ok) }
     }
+    dataSyncHeartbeat(beat)
     log("[sync] soatdan kunlik ma'lumot o'qilmoqda")
     pm?.veepooSdkStartReadDeviceAllData { [weak self] state, total, current, progress in
       DispatchQueue.main.async {
@@ -873,10 +891,19 @@ final class WatchController {
     }
   }
 
+  /// O'qish tugaguncha har 4 s da kutayotganlarga "hali o'qilmoqda" deydi ([syncAllData]).
+  private func dataSyncHeartbeat(_ beat: Int) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+      guard let self = self, self.dataSyncBeat == beat else { return }
+      self.dataSyncProgress.forEach { $0() }
+      self.dataSyncHeartbeat(beat)
+    }
+  }
+
   func readDailyData(days: Int) {
     guard requireReady("readDailyData") else { return }
     let span = min(max(days, 1), watchDays)
-    syncAllData { [weak self] ok in
+    syncAllData(progress: { [weak self] in self?.emitData("dailyData", ["syncing": true]) }) { [weak self] ok in
       guard let self = self else { return }
       for day in 0..<span { self.emitDailyDay(day) }
       self.emitData("dailyData", ok ? ["complete": true] : ["timeout": true])
@@ -888,7 +915,7 @@ final class WatchController {
     guard requireReady("readDailyDay") else { return }
     _ = position
     let d = min(max(day, 0), watchDays - 1)
-    syncAllData { [weak self] ok in
+    syncAllData(progress: { [weak self] in self?.emitData("dailyData", ["syncing": true]) }) { [weak self] ok in
       guard let self = self else { return }
       self.emitDailyDay(d)
       self.emitData("dailyData", ok ? ["complete": true] : ["timeout": true, "day": d])
@@ -984,23 +1011,37 @@ final class WatchController {
 
   // MARK: - 4-bosqich: qadam, uyqu, soatdagi tana tarkibi
 
+  /// Bugungi qadam: "sportStep" {step, kcal, dis}.
+  ///
+  /// `veepooSDK_readStepDataWithDayNumber` SDK'ning "ma'lumotni o'zing saqla" bo'limida (VPPeripheralBaseManage.h:
+  /// "VPPeripheralAddManage subklassida amalga oshiriladi, hozircha amalga oshirilmagan"). Biz esa VPPeripheralManage
+  /// (SDK bazasi) rejimidamiz: bu so'rovga javob kelmasligi mumkin, avvalgi kod esa faqat javob kelgandagina bazaga
+  /// qarardi, shuning uchun iOS'da qadam umuman ko'rinmasdi. Endi: javob 1.5 s ichida kelmasa, soatdan joriy qadam
+  /// so'raladi (`veepooSdkSendStepCommand`, SDK uni bazaga yozadi) va 1.5 s dan keyin bazadan o'qiladi. JS 6 s kutadi.
   func readSteps() {
     guard requireReady("readSteps") else { return }
+    var answered = false
     let emitSteps = { [weak self] (dict: [AnyHashable: Any]?) -> Bool in
-      guard let self = self, let dict = dict, let step = self.int(dict["Step"]) else { return false }
+      guard let self = self, !answered, let dict = dict, let step = self.int(dict["Step"]) else { return false }
+      answered = true
       self.emitData("sportStep", ["step": step, "kcal": self.double(dict["Cal"]) ?? 0, "dis": self.double(dict["Dis"]) ?? 0])
       return true
     }
-    // To'g'ridan-to'g'ri o'qish; javob bo'lmasa bazadan (demo shunday qiladi). [?]
-    pm?.veepooSDK_readStepData(withDayNumber: 0) { [weak self] dict in
-      DispatchQueue.main.async {
-        if emitSteps(dict) { return }
-        guard let self = self, let table = self.tableID else { return }
+    pm?.veepooSDK_readStepData(withDayNumber: 0) { dict in
+      DispatchQueue.main.async { _ = emitSteps(dict) }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+      guard let self = self, !answered else { return }
+      self.pm?.veepooSdkSendStepCommand()
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        guard let self = self, !answered, let table = self.tableID else { return }
         VPDataBaseOperation.veepooSDKGetStepData(
           withDate: self.dateString(daysAgo: 0), andTableID: table,
           changeUserStature: self.model?.deviceStature ?? 170
-        ) { stepDict in
-          DispatchQueue.main.async { _ = emitSteps(stepDict) }
+        ) { [weak self] stepDict in
+          DispatchQueue.main.async {
+            if !emitSteps(stepDict) { self?.log("[steps] bazada bugungi qadam yo'q") }
+          }
         }
       }
     }
@@ -1009,7 +1050,7 @@ final class WatchController {
   /// "sleepData" {records} har kun uchun, oxirida {complete}. Android `sleepRecord` maydonlari.
   func readSleep() {
     guard requireReady("readSleep") else { return }
-    syncAllData { [weak self] _ in
+    syncAllData(progress: { [weak self] in self?.emitData("sleepData", ["syncing": true]) }) { [weak self] _ in
       guard let self = self, let table = self.tableID else { return }
       let precise = (self.int(self.kvc(self.model, "sleepType")) ?? 0) != 0
       for day in 0..<self.watchDays {
@@ -1066,7 +1107,7 @@ final class WatchController {
       emitData("bodyHistory", ["unsupported": true])
       return
     }
-    syncAllData { [weak self] _ in
+    syncAllData(progress: { [weak self] in self?.emitData("bodyHistory", ["syncing": true]) }) { [weak self] _ in
       guard let self = self, let table = self.tableID else { return }
       var records: [[String: Any?]] = []
       for day in 0..<self.watchDays {
@@ -1102,7 +1143,7 @@ final class WatchController {
   private var autoMeasureCache: [Int: VPAutoMonitTestModel] = [:]
   private static let autoMeasureNames = [
     0: "PULSE_RATE", 1: "BLOOD_PRESSURE", 2: "BLOOD_GLUCOSE", 3: "STRESS", 4: "BLOOD_OXYGEN", 5: "BODY_TEMPERATURE",
-    6: "LORENTZ", 7: "HRV", 8: "BLOOD_COMPONENTS", 9: "FALL",
+    6: "LORENTZ", 7: "HRV", 8: "BLOOD_COMPOSITION", 9: "FALL", // 8: Android va JS (plans.ts) dagi nom
   ]
 
   private func emitAutoMeasure(_ models: [VPAutoMonitTestModel]) {

@@ -86,16 +86,22 @@ function readFromWatch(): Promise<WatchEvent | null> {
   const watch = watchModule;
   if (!watch) return Promise.resolve(null);
   return new Promise((resolve) => {
+    const giveUp = () => {
+      sub.remove();
+      resolve(null);
+    };
     const sub = watch.addListener("event", (e: WatchEvent) => {
       if (e.type !== "bodyHistory") return;
       clearTimeout(timer);
+      // iOS: soat ma'lumoti hali SDK bazasiga o'qilmoqda (2 daqiqagacha) — javob emas, kutishda davom etamiz.
+      if (e.syncing === true) {
+        timer = setTimeout(giveUp, REPLY_MS);
+        return;
+      }
       sub.remove();
       resolve(e);
     });
-    const timer = setTimeout(() => {
-      sub.remove();
-      resolve(null);
-    }, REPLY_MS);
+    let timer = setTimeout(giveUp, REPLY_MS);
     try {
       watch.readBodyHistory();
     } catch {

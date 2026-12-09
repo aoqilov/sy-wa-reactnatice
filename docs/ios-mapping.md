@@ -105,7 +105,7 @@ yozilgan.
 | `startStress` / `stopStress` | `veepooSDK_stressTestStart` | ✅ | `progress`, `stress`. Qo'llash: `stressType > 1` |
 | `startMet` / `stopMet` | `veepooSDK_metTest` | ✅ | Ilova ishlatmaydi. Yozish shart emas |
 | `startBodyComp` / `stopBodyComp` | `veepooSDKTestBodyCompositionStart` | ✅ | `lead` (0 = barmoq tegib turibdi) Android bilan bir xil. 14 ta qiymat bir xil nomlarda. Bo'y, vazn va jinsni SDK saqlamaydi, ilova yuboradi |
-| `readBodyHistory` | `VPDataBaseOperation.veepooSDKGetDeviceOffStoreBodyCompositionWithDate` | ⚠️ | Bazadan, kunlik ma'lumot o'qilgandan keyin |
+| `readBodyHistory` | `VPDataBaseOperation.veepooSDKGetDeviceOffStoreBodyCompositionWithDate` | ⚠️ | Bazadan, kunlik ma'lumot o'qilgandan keyin. O'qish davomida har 4 s da `bodyHistory {syncing}` (JS kutishda davom etadi) |
 | `startCuffBp(flag)` / `stopCuffBp` | SDK'siz: [CuffBpChannel.swift](../modules/veepoo-watch/ios/CuffBpChannel.swift) | ⚠️ | SDK'da API yo'q (hujjatda ham, binarda ham; `veepooSDKTestBloodStart` faqat optik). Yechim: Android SDK yuboradigan `90 01 05 00` kadri SDK ulagan `CBPeripheral` ga (`F0080003`) to'g'ridan-to'g'ri yoziladi, javob `0x90` kadrlari (`F0080002`) SDK delegate'iga ObjC runtime orqali ulangan "quloq" bilan o'qiladi. JS'ga Android bilan bir xil `cuffBp` hodisasi ketadi. Kadr formati synapse-soat'da haqiqiy soatda sinalgan. Ishlamasa, JS o'zi "soatda o'lchash" oqimiga o'tadi (`noReply` / `unsupported`) |
 | `readManualBp(since)` | `readManualTestDataWithTimestamp(ts, dataType: BloodPressure)` | ✅ | Yozuvda `testModel` (1 = nasos), `h_bp`, `l_bp`, `heart`, `state` (2 = qo'l holati, 9 = qimirlagan) |
 | `readManualData(since, kinds)` | `readManualTestDataWithTimestamp(ts, dataType)` | ✅ | Turlar: bosim, puls, shakar, stress, SpO₂, harorat, MET, HRV, qon tahlili. Qo'llash: `supportManualTestType`. Birliklarni tekshirish kerak **[?]**: hujjatda xolesterin "umol/L", siydik kislotasi "mmol/L" deb yozilgan, ehtimol xato |
@@ -114,17 +114,17 @@ yozilgan.
 
 | JS funksiyasi | iOS | Holat | Izoh |
 |---|---|---|---|
-| `readDailyData(days)` | `veepooSdkStartReadDeviceAllDataWithReadStateChangeBlock`, keyin bazadan: `veepooSDKGetOriginalDataWithDate` (puls, bosim), `...GetDeviceOxygenDataWithDate`, `...GetDeviceBloodGlucoseDataWithDate`, `...GetDeviceTemperatureDataWithDate`, `...GetDeviceBloodAnalysisDataWithDate` | ⚠️ | Android bir chaqiruvda yozuvlarni oqim bilan beradi. iOS avval hammasini bazaga o'qiydi, keyin native qism kunlar bo'yicha bazadan olib, bir xil `dailyData {records}` hodisasini yuboradi |
+| `readDailyData(days)` | `veepooSdkStartReadDeviceAllDataWithReadStateChangeBlock`, keyin bazadan: `veepooSDKGetOriginalDataWithDate` (puls, bosim), `...GetDeviceOxygenDataWithDate`, `...GetDeviceBloodGlucoseDataWithDate`, `...GetDeviceTemperatureDataWithDate`, `...GetDeviceBloodAnalysisDataWithDate` | ⚠️ | Android bir chaqiruvda yozuvlarni oqim bilan beradi. iOS avval hammasini bazaga o'qiydi (2 daqiqagacha), keyin native qism kunlar bo'yicha bazadan olib, bir xil `dailyData {records}` hodisasini yuboradi. O'qish davomida har 4 s da `dailyData {syncing}`: busiz JS 15 s jimlikdan keyin kutishni to'xtatardi (2026-12-09) |
 | `readDailyDay(day, position)` | — | ⚠️ | Alohida kunni o'qish yo'q: o'qish har doim to'liq, keyin baza. Funksiya bazadan o'sha kunni qaytaradi |
-| `readSteps` | `veepooSDK_readStepDataWithDayNumber` | ✅ | `{step, dis, cal}` lug'ati **[?]** |
-| `readSleep` | `veepooSDK_readSleepDataWithDayNumber` yoki bazadan `veepooSDKGetAccurateSleepDataWithDate` | ⚠️ | Aniq uyqu modeli (`VPAccurateSleepModel`) va uyqu chizig'i bor. Android maydonlariga o'girish kerak |
+| `readSteps` | `veepooSdkSendStepCommand`, keyin bazadan `VPDataBaseOperation.veepooSDKGetStepDataWithDate` (`{Step, Dis, Cal}`) | ⚠️ | `veepooSDK_readStepDataWithDayNumber` "o'zing saqla" bo'limida: header bo'yicha `VPPeripheralAddManage` uchun va "hozircha amalga oshirilmagan". Biz `VPPeripheralManage` rejimidamiz: javob kelmaydi, iOS'da qadam ko'rinmasdi. Endi u 1.5 s kutiladi, keyin soatdan joriy qadam so'raladi va bazadan o'qiladi (2026-12-09, soatda tekshirilishi kerak) |
+| `readSleep` | `veepooSdkStartReadDeviceAllData`, keyin bazadan `veepooSDKGetAccurateSleepDataWithDate` (aniq) yoki `veepooSDKGetSleepDataWithDate` (oddiy) | ⚠️ | Aniq uyqu modeli (`VPAccurateSleepModel`) va uyqu chizig'i bor. O'qish davomida har 4 s da `sleepData {syncing}`: busiz JS 10 s jimlikdan keyin "soat javob bermadi" derdi. JS umumiy chegarasi 130 s (2026-12-09) |
 
 ### 3.4 Sozlamalar va eslatmalar
 
 | JS funksiyasi | iOS | Holat | Izoh |
 |---|---|---|---|
 | `syncPersonInfo` | `veepooSDKSynchronousPersonalInformation(VPSyncPersonalInfo)` | ✅ | Bo'y, vazn, yosh, jins, qadam maqsadi, uyqu maqsadi |
-| `readAutoMeasure` / `setAutoMeasure` | `veepooSDKReadAutoMonitSwitchInfo` / `veepooSDKSetAutoMonitSwitchWithModel` | ✅ | `VPAutoMonitTestModel` |
+| `readAutoMeasure` / `setAutoMeasure` | `veepooSDKReadAutoMonitSwitchInfo` / `veepooSDKSetAutoMonitSwitchWithModel` | ⚠️ | `VPAutoMonitTestModel`. Qo'llash belgisi `peripheralModel.autoMonitSwitchType` (0 — yo'q) → `features.autoMeasure`. Avval doim `SUPPORT` yuborilardi: S105'da Rejam jadval so'rab javob olmasdi va rutinalar ko'rinmasdi (2026-12-09). Tur 8 nomi `BLOOD_COMPOSITION` (Android bilan bir xil) |
 | `readAutoSwitches` / `setAutoSwitch(key)` | `veepooSDKSettingBaseFunctionType(type, settingState)` | ⚠️ | O'qish: `VPReadFunctionState`. Kalitlar: `heartRate` → `VPSettingAutomaticHRTest`, `bloodPressure` → `AutomaticBPTest`, `hrv` → `AutomaticHRVTest`, `temperature` → `AutomaticTemperatureTest`, `bloodGlucose` → `AutomaticBloodGlucoseTest`. `bloodComponent` uchun alohida kalit topilmadi **[?]** |
 | `readSpo2Night` / `setSpo2Night` | `VPSettingAutomaticOxygenTest` | ⚠️ | Faqat yoqish va o'chirish. Boshlanish va tugash vaqtini sozlash topilmadi **[?]** |
 | `readHealthReminds` / `setHealthRemind` | `veepooSDKSettingHealthRemindWithRemindType` | ✅ | |
@@ -137,7 +137,7 @@ yozilgan.
 | JS funksiyasi | iOS | Holat | Izoh |
 |---|---|---|---|
 | `readNotificationSwitches` / `setOtherNotifications` | `veepooSDKSettingMessageType` / `veepooSDKBatchSettingWithMessageTypeModels` | ✅ | Soatdagi kalitlar. Bildirishnomani iPhone o'zi ANCS orqali uzatadi |
-| `setCallNotifications` | `veepooSDKSettingMessageType` (qo'ng'iroq turi) | ✅ | |
+| `setCallNotifications` | `veepooSDKSettingMessageType` (`VPSettingCall` = 2) | ✅ | iOS'da "Soat" sahifasidagi "Qo'ng'iroqlar soatda" kaliti shu (`CallNotifyCard`). Qo'ng'iroqni soatga iPhone o'zi (ANCS) uzatadi |
 | `sendNotification(title, body)` | — | ❌ | Ilova soatga bildirishnoma matnini yubora olmaydi. O'rniga lokal bildirishnoma (`expo-notifications`) ishlatiladi, iPhone uni ANCS orqali soatga o'zi uzatadi. Muqobil: `veepooSDKSendStartTransmissionMessage`, faqat `textAndImageTransmissionType == 1` bo'lsa **[?]** |
 | `sendIncomingCall` / `endIncomingCall` | — | ❌ | iPhone qo'ng'iroqni soatga o'zi ko'rsatadi |
 | `setCallForwarding` / `getCallForwardStatus` | — | ❌ | Faqat Android (CallBridge). iOS'da bo'lim yashiriladi |

@@ -19,6 +19,7 @@ import { FEATURE_KEYS, isAutoMeasureSupported, type WatchFeatureKey } from "@/sh
 import { BatteryIndicator } from "@/widgets/app-header/battery-indicator";
 
 import { CallForwardCard } from "./components/call-forward-card";
+import { CallNotifyCard } from "./components/call-notify-card";
 import { WatchDevPanel } from "./WatchDevPanel";
 
 // Header bosilganda ochiladigan sahifa: ulangan soat haqida ma'lumot (model, batareya, versiya, imkoniyatlar,
@@ -140,7 +141,10 @@ export function FeatureWatch() {
       </CusCard>
 
       {/* Telefon qo'ng'iroqlarini soatga uzatish (kalit) */}
+      {/* Qo'ng'iroqlar: Android — ilova uzatadi (CallForwardCard), iOS — soatdagi kalit (CallNotifyCard). Har biri
+          o'z platformasida chiqadi. */}
       <CallForwardCard connected={ready} />
+      <CallNotifyCard connected={ready} />
 
       {/* Versiya va imkoniyatlar soatdan ulanish paytida keladi: soat avval ulangan bo'lsa, qayta ulash kerak */}
       {ready && info.firmware === null ? (
