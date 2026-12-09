@@ -34,19 +34,24 @@ const WATCH_VARIANT: NotifyVariant = "other";
 
 export const hasNotice = (key: MetricKey | null): boolean => key !== null && NOTICE_KEYS.includes(key);
 
-let setup: Promise<boolean> | null = null;
+/** iOS'dagi rutina vaqti eslatmasi (lib/routine-alerts.ts): ilova ochiq bo'lsa ko'rsatilmaydi, o'lchovni ilova o'zi boshlaydi. */
+export const ROUTINE_ALERT_KIND = "routineSlot";
 
-/** Telefon bildirishnomasiga tayyorlaydi (bir marta): kanal, ilova ochiq bo'lsa ham ko'rsatish va ruxsat. */
-function ensurePhone(): Promise<boolean> {
+let setup: Promise<void> | null = null;
+
+/**
+ * Bildirishnomalarga bir marta tayyorlaydi: ilova ochiq bo'lsa ham ko'rsatish va Android kanali. Ruxsat bu yerda
+ * so'ralmaydi (fonda oyna ochib bo'lmaydi) va eslab qolinmaydi: har safar qayta tekshiriladi (avval birinchi
+ * tekshiruv natijasi saqlanib qolardi, keyin berilgan ruxsat ilova qayta ishga tushmaguncha ko'rinmasdi).
+ */
+export function ensureNotificationSetup(): Promise<void> {
   setup ??= (async () => {
-    if (Platform.OS === "web") return false;
+    if (Platform.OS === "web") return;
     setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowBanner: true,
-        shouldShowList: true,
-        shouldPlaySound: true,
-        shouldSetBadge: false,
-      }),
+      handleNotification: async (n) => {
+        const slot = n.request.content.data?.kind === ROUTINE_ALERT_KIND;
+        return { shouldShowBanner: !slot, shouldShowList: !slot, shouldPlaySound: !slot, shouldSetBadge: false };
+      },
     });
     if (Platform.OS === "android") {
       // Yuqori muhimlik: ekran tepasida ochiladi, ovoz va tebranish bilan (fon servisi kanali esa ovozsiz).
@@ -57,11 +62,16 @@ function ensurePhone(): Promise<boolean> {
         sound: "default",
       });
     }
-    // Ruxsat ilova ochilganda so'raladi (bluetooth-permissions.ts). Bu yerda so'ralmaydi: fonda oyna ochib bo'lmaydi.
-    const { granted } = await getPermissionsAsync();
-    return granted;
-  })().catch(() => false);
+  })().catch(() => {});
   return setup;
+}
+
+/** Telefon bildirishnomasiga tayyor: sozlama qilingan va ruxsat bor (Android'da ilova ochilganda so'raladi). */
+async function ensurePhone(): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  await ensureNotificationSetup();
+  const { granted } = await getPermissionsAsync().catch(() => ({ granted: false }));
+  return granted;
 }
 
 async function showOnPhone(title: string, body: string) {

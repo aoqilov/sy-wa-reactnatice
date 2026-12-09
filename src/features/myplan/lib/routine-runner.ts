@@ -1,3 +1,5 @@
+import { AppState } from "react-native";
+
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import { appendReading, toStoredReading } from "@/features/home/lib/readings";
 import { ensureSettingsLoaded } from "@/shared/settings/settings";
@@ -7,7 +9,8 @@ import { getWatchConnection, startWatchConnection } from "@/shared/watch/watch-c
 import { logWatch } from "@/shared/watch/watch-log";
 
 import watchModule from "../../../../modules/veepoo-watch";
-import { getRoutines, loadRoutines, routinesLoaded } from "../api/routines";
+import { getRoutines, loadRoutines, routinesLoaded, subscribeRoutines } from "../api/routines";
+import { syncRoutineAlerts } from "./routine-alerts";
 import { hasNotice, hideRoutineNotice, NOTICE_LEAD_S, showRoutineNotice } from "./routine-notice";
 import { inQuiet } from "./schedule";
 
@@ -191,10 +194,23 @@ function tick() {
 
 /** Ilova ochilganda bir marta ishga tushiriladi. Qaytgan funksiya to'xtatadi. */
 export function startRoutineRunner(): () => void {
-  void loadRoutines();
+  void loadRoutines().then(() => syncRoutineAlerts(getRoutines()));
   void loadSeen();
   const id = setInterval(tick, TICK_MS);
-  return () => clearInterval(id);
+  // iOS: rutina vaqtidagi eslatmalar (lib/routine-alerts.ts) rutinalar bilan birga yangilanadi.
+  const offRoutines = subscribeRoutines(() => void syncRoutineAlerts(getRoutines()));
+  // Ilova oldinga chiqdi (masalan iOS'da rutina eslatmasi bosildi): 15 s kutmasdan tekshiramiz, iOS'ning yaqin
+  // vaqtlardagi eslatmalari yangilanadi.
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state !== "active") return;
+    tick();
+    void syncRoutineAlerts(getRoutines());
+  });
+  return () => {
+    clearInterval(id);
+    offRoutines();
+    appState.remove();
+  };
 }
 
 /** Soat "ready" bo'lguncha kutadi (native o'zi qayta ulanayotgan bo'lishi mumkin). */

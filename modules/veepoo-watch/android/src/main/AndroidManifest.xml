@@ -26,6 +26,10 @@
        Aniq vaqt ruxsati Android 14+ da standart bo'yicha berilmaydi: unda budilnik bir necha daqiqa kechikishi mumkin. -->
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <!-- Telefon qayta yoqilganda rutina budilnigi va fon ulanishi tiklanadi (WatchBootReceiver) -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- "Batareya cheklovini olib tashlash" tizim oynasi: busiz ba'zi telefonlar fon servisini o'ldiradi -->
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
   <!-- Qo'ng'iroqlarni soatga uzatish ("Soat" sahifasidagi kalit, CallBridge.kt):
        holat (RINGING/IDLE), raqam (Android 9+ da faqat qo'ng'iroqlar jurnali ruxsati bilan),
@@ -52,6 +56,17 @@
       android:name="expo.modules.veepoowatch.WatchRoutineTaskService"
       android:enabled="true"
       android:exported="false" />
+    <!-- Qayta yoqilish, ilova yangilanishi, aniq budilnik ruxsati o'zgarishi: budilnik va fon ulanishi tiklanadi -->
+    <receiver
+      android:name="expo.modules.veepoowatch.WatchBootReceiver"
+      android:enabled="true"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
 
     <!-- Veepoo BLE kutubxonasining ichki servisi (SDK demo manifestidagi kabi) -->
     <service

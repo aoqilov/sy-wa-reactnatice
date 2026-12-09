@@ -337,8 +337,25 @@ yoqilganda avto-start, ishlab chiqaruvchi fon rejimi ko'rsatmasi va Play Console
          intervaldan oshsa: ba'zi o'lchovlar o'tkazib yuboriladi (`routinesOverflow`).
      - **Sinovda tekshiriladi:** Doze'da 5 daqiqalik budilnik kechikadimi. Kechiksa: `setAlarmClock` yoki o'lchovni
        servis ichida boshlash.
-     - **Hali yo'q:** telefon qayta yoqilgach o'zi davom etishi (`RECEIVE_BOOT_COMPLETED`).
-   - Hali yo'q: o'lchovdan oldin soatga `plan` xabari; iOS (rutina faqat ilova ochiqda).
+     - **[x] Yozildi (2026-12-09), telefonda sinalmagan:** telefon qayta yoqilgach o'zi davom etishi —
+       `WatchBootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, aniq budilnik ruxsati o'zgarishi): budilnik
+       qayta qo'yiladi, soat eslab qolingan bo'lsa fon servisi va qayta ulanish boshlanadi.
+     - **[x] Yozildi (2026-12-09):** Rejam → Rutinalar'da "Rutinalar o'z vaqtida ishlashi uchun" kartasi
+       (`BackgroundCheckCard`, `BackgroundReliability.kt`): aniq budilnik ruxsati (Android 14+ da odatda o'chiq — budilnik
+       taxminiy bo'ladi, fon servisi o'lgan bo'lsa undan qayta boshlab bo'lmaydi) va batareya cheklovidan ozod qilish
+       (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; Google Play bu ruxsatni faqat asosli ilovalarga beradi — soat bilan
+       doimiy ulanish asos sifatida Play Console'da yoziladi). Ikkalasi joyida bo'lsa karta ko'rinmaydi.
+   - Hali yo'q: o'lchovdan oldin soatga `plan` xabari.
+   - **iOS (2026-12-09, sinalmagan).** iOS ilovani belgilangan vaqtda uyg'otib kod ishlatishga ruxsat bermaydi
+     (AlarmManager, foreground servis va Headless JS muqobili yo'q), shuning uchun ikki yo'l:
+     - rutina vaqtida lokal bildirishnoma (`lib/routine-alerts.ts`): ilova yopiq bo'lsa ham aniq vaqtda chiqadi (ANCS
+       orqali soatda ham); bosilsa ilova ochiladi va routine-runner o'sha bo'lakni darhol o'lchaydi. Kunlik vaqtlar
+       ≤ 60 bo'lsa har kuni takrorlanadigan (DAILY), ko'p bo'lsa yaqin 60 tasi (DATE, ilova ochilganda yangilanadi);
+       iOS bitta ilovaga 64 tagacha beradi. Ilova ochiq bo'lsa ko'rsatilmaydi. Ruxsat birinchi rutinada so'raladi
+       (avval iOS'da bildirishnoma ruxsati umuman so'ralmasdi);
+     - "Soat o'zi o'lchaydi" kartasi (`WatchAutoMeasureCard`): soatning o'z avto-o'lchash kalitlari (puls, tungi SpO2,
+       harorat, shakar, qon tahlili; `readAutoSwitches` / `setAutoSwitch`, `readSpo2Night`). Soat ilova yopiq bo'lsa
+       ham o'lchaydi, natijalar Tarix sinxronida o'qiladi. Oraliqni soat o'zi belgilaydi (S105'da sozlanmaydi).
 3. **Fonda ma'lumot almashish.** Soat tarixi har 30–60 daqiqada fonda o'qiladi (soat xotirasi to'lib ketmasin);
    qo'ng'iroqlarni soatga uzatish (`CallBridge`) servisga; uzoq uzilishda telefonga `status` bildirishnomasi.
 4. **iOS.** `bluetooth-central` fon rejimi bor; CoreBluetooth holatni tiklash (state restoration) qo'shiladi — Veepoo
@@ -346,9 +363,9 @@ yoqilganda avto-start, ishlab chiqaruvchi fon rejimi ko'rsatmasi va Play Console
    tushirmaydi (OS qoidasi): ilova ochilguncha uzilgan. Rutinalar iOS'da fonda o'lchay olmaydi — OS jadvallagan lokal
    bildirishnoma + ANCS orqali soatga eslatma.
 
-Qolgan cheklovlar (2 va 5 olib tashlangani uchun): telefon qayta yoqilgach ilova bir marta ochilmaguncha soat
-ulanmaydi; ba'zi ishlab chiqaruvchilar (Xiaomi, Huawei, Samsung ...) servisni o'ldirishi mumkin — shunda ilova
-ochilganda qayta ulanadi; Google Play'ga chiqarishda foreground servis turini asoslash baribir talab qilinadi.
+Qolgan cheklovlar: "Majburan to'xtatish" (Force stop) hammasini to'xtatadi; ba'zi ishlab chiqaruvchilar (Xiaomi,
+Huawei, Samsung ...) batareya cheklovidan ozod qilingan servisni ham o'ldirishi mumkin — shunda ilova ochilganda qayta
+ulanadi; Google Play'ga chiqarishda foreground servis turini va batareya cheklovidan ozod qilishni asoslash talab qilinadi.
 
 ---
 

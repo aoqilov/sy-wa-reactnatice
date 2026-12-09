@@ -110,6 +110,20 @@ class VeepooWatchModule : Module() {
       val context = appContext.reactContext?.applicationContext ?: return@Function
       RoutineScheduler.save(context, routines)
     }
+    // Rutinalar o'z vaqtida ishlashi uchun: aniq budilnik ruxsati va batareya cheklovi (BackgroundReliability.kt).
+    Function("getBackgroundStatus") {
+      val context = appContext.reactContext?.applicationContext
+        ?: return@Function mapOf("exactAlarm" to true, "batteryUnrestricted" to true)
+      BackgroundReliability.status(context)
+    }
+    Function("openExactAlarmSettings") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function false
+      BackgroundReliability.openExactAlarmSettings(context, appContext.currentActivity)
+    }
+    Function("requestIgnoreBatteryOptimizations") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function false
+      BackgroundReliability.requestIgnoreBatteryOptimizations(context, appContext.currentActivity)
+    }
     // Oxirgi rutina o'lchovi: servis bildirishnomasidagi "Oxirgi: puls 72 zarb/daq · 14:30" qatori.
     Function("setRoutineLast") { key: String, value: String, at: Double ->
       val context = appContext.reactContext?.applicationContext ?: return@Function

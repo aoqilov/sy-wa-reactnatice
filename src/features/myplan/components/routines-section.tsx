@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import { CusButton, CusCard, CusEmptyState, CusText } from "@/components/ui";
 import type { Metric, MetricKey } from "@/features/home/api/get-metrics";
@@ -7,7 +7,9 @@ import { useT } from "@/shared/i18n/use-t";
 import type { Plan } from "../api/plans";
 import { type Routine, ROUTINE_KEYS } from "../api/routines";
 import { DAY_END, hhmm, routineNext, routineSlots } from "../lib/schedule";
+import { BackgroundCheckCard } from "./background-check-card";
 import { PlanCard } from "./plan-card";
+import { WatchAutoMeasureCard } from "./watch-auto-measure-card";
 
 type Props = {
   routines: Routine[];
@@ -27,6 +29,14 @@ export function RoutinesSection({ routines, metrics, now, onAdd, onEdit, onToggl
   return (
     <View className="gap-4">
       <CusText tone="muted">{t("routine.intro")}</CusText>
+      {/* iOS ilovani belgilangan vaqtda o'zi ocha olmaydi: rutina vaqtida eslatma chiqadi (lib/routine-alerts.ts) */}
+      {Platform.OS === "ios" ? (
+        <CusText variant="caption" tone="warning">
+          {t("routine.iosAlerts")}
+        </CusText>
+      ) : null}
+      {/* Android: aniq budilnik ruxsati va batareya cheklovi (ikkalasi joyida bo'lsa ko'rinmaydi) */}
+      <BackgroundCheckCard active={routines.some((r) => r.enabled)} />
 
       {routines.length === 0 ? (
         <CusCard>
@@ -67,6 +77,9 @@ export function RoutinesSection({ routines, metrics, now, onAdd, onEdit, onToggl
           {canAdd ? <CusButton title={t("routine.add")} variant="outline" onPress={onAdd} /> : null}
         </>
       )}
+
+      {/* iOS: soatning o'z avto-o'lchashi — ilova yopiq bo'lsa ham ishlaydi */}
+      <WatchAutoMeasureCard />
 
       <CusText variant="caption" tone="muted">
         {t("routine.note")}
