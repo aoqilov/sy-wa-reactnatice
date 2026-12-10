@@ -71,6 +71,18 @@ export function Hypnogram({ night }: { night: SleepNight }) {
                   );
                 }),
             )}
+            {/* Bo'laklar orasidagi vaqt: soat kechani uyg'ongan joyidan bo'lgan, shu sabab uyg'oq qatorida */}
+            {night.gaps.map(([a, b], i) => (
+              <Rect
+                key={`gap-${i}`}
+                x={x(a)}
+                y={laneY("awake")}
+                width={Math.max(1.5, x(b) - x(a))}
+                height={LANE_H}
+                rx={3}
+                fill={STAGE_COLORS.awake}
+              />
+            ))}
           </Svg>
           {/* Qator nomlari SVG ustida: matn tizim shriftida va til almashganda to'g'ri chiqadi */}
           {lanes.map((s) => (

@@ -30,8 +30,8 @@ const QUALITY_TONE = {
 /** Yolg'iz turganda eng kam balandlik. Qadamlar bilan birga bo'lsa slayder qatori eng balandiga tenglashadi. */
 const MIN_HEIGHT = 152;
 
-// Home slayderidagi "Uyqu" (ixcham, "Bugungi faollik" bilan bir balandlikda): tepada oxirgi kechaning davomiyligi va
-// yotish → turish vaqti, ostida to'rtta bosqich va uyqu samaradorligi (StageBars, /history/sleep bilan bir xil).
+// Home slayderidagi "Uyqu" (ixcham, "Bugungi faollik" bilan bir balandlikda): tepada oxirgi kechaning davomiyligi,
+// yotish → turish vaqti va uyg'onishlar soni, ostida to'rtta bosqich va uyqu samaradorligi (StageBars, /history/sleep bilan bir xil).
 // "?" — soat uyquni qanday hisoblashi. Ichki sahifa yo'q: bosilsa uyqu tarixi ochiladi.
 export function SleepSlide({
   night,
@@ -94,13 +94,18 @@ export function SleepSlide({
                   {t("sleep.slide.duration")}
                 </CusText>
               </View>
-              <View className="flex-row items-center gap-1.5 pb-0.5">
-                <CusText className="font-semibold" style={{ color: STAGE_COLORS.light }}>
-                  {clock(recent.down)}
-                </CusText>
-                <Octicons name="arrow-right" size={12} color={muted} />
-                <CusText className="font-semibold" style={{ color: STAGE_COLORS.light }}>
-                  {clock(recent.up)}
+              <View className="items-end">
+                <View className="flex-row items-center gap-1.5">
+                  <CusText className="font-semibold" style={{ color: STAGE_COLORS.light }}>
+                    {clock(recent.down)}
+                  </CusText>
+                  <Octicons name="arrow-right" size={12} color={muted} />
+                  <CusText className="font-semibold" style={{ color: STAGE_COLORS.light }}>
+                    {clock(recent.up)}
+                  </CusText>
+                </View>
+                <CusText variant="caption" tone="muted" numberOfLines={1}>
+                  {t("sleep.slide.wakes", { n: recent.wakeCount })}
                 </CusText>
               </View>
             </View>

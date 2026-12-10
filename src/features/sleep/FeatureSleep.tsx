@@ -8,7 +8,7 @@ import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
-import { dateKey, qualityOf, type SleepNight, vitalsDuring } from "./api/sleep";
+import { dateKey, qualityOf, type SleepNap, type SleepNight, vitalsDuring } from "./api/sleep";
 import { Hypnogram } from "./components/hypnogram";
 import { StageBars } from "./components/stage-bars";
 import { useSleep } from "./hooks/use-sleep";
@@ -76,6 +76,7 @@ export function FeatureSleep() {
                 onNewer={() => setSelectedKey(list[index - 1].key)}
               />
               <SummaryCard night={night} goalMin={goals.sleepMin} />
+              <NapsCard naps={night.naps} />
               <CusCard className="gap-3">
                 <CusText variant="heading">{t("sleep.stages")}</CusText>
                 <Hypnogram night={night} />
@@ -244,6 +245,26 @@ function TimeBox({ icon, label, value }: { icon: "moon" | "sun" | "eye"; label: 
         {value}
       </CusText>
     </View>
+  );
+}
+
+/** Shu kuni kechadan tashqari uxlangan vaqtlar: kecha davomiyligiga qo'shilmaydi. */
+function NapsCard({ naps }: { naps: SleepNap[] }) {
+  const t = useT();
+  if (naps.length === 0) return null;
+  return (
+    <CusCard className="gap-2">
+      <CusText variant="heading">{t("sleep.naps")}</CusText>
+      {naps.map((n) => (
+        <View key={n.down} className="flex-row items-center justify-between">
+          <CusText>{`${clock(n.down)} → ${clock(n.up)}`}</CusText>
+          <CusText className="font-semibold">{formatDuration(n.totalMin, t)}</CusText>
+        </View>
+      ))}
+      <CusText variant="caption" tone="muted">
+        {t("sleep.naps.note")}
+      </CusText>
+    </CusCard>
   );
 }
 

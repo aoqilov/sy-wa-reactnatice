@@ -7,6 +7,7 @@ import { logWatch } from "@/shared/watch/watch-log";
 import { runWatchTask } from "@/shared/watch/watch-queue";
 
 import watchModule, { type WatchEvent } from "../../../../modules/veepoo-watch";
+import { clock } from "../lib/format";
 import { demoSleepRecords } from "./sleep-demo";
 
 // Uyqu: soat uni o'zi aniqlaydi (harakat sensori + puls) va saqlaydi, ilova tayyor natijani o'qiydi (native
@@ -49,20 +50,31 @@ export type SleepScores = {
   insomnia: number;
 };
 
-/** Bir kecha: uyg'ongan kun bo'yicha birlashtirilgan bo'laklar. */
+/** Kechadan alohida uyqu (kunduzgi): kechaga qo'shilmaydi. */
+export type SleepNap = { down: number; up: number; totalMin: number };
+
+/** Bir kecha: bir-biriga yaqin bo'laklar (orasi `MAX_GAP_MS` dan kam), uyg'ongan kuni bo'yicha. */
 export type SleepNight = {
   /** Uyg'ongan kun "YYYY-MM-DD". */
   key: string;
   down: number;
   up: number;
+  /** Uxlagan vaqt (bo'laklar yig'indisi, uyg'oqliksiz). */
   totalMin: number;
   deepMin: number;
   lightMin: number;
   remMin: number;
+  /** Bo'laklar ichidagi uyg'oqlik + bo'laklar orasidagi vaqt (soat kechani uyg'ongan joyidan bo'ladi). */
   awakeMin: number;
+  /** Soat sanagan uyg'onishlar + bo'laklar orasidagi uzilishlar. */
   wakeCount: number;
   precise: boolean;
+  /** Vaqt bo'yicha o'sib boradi. */
   segments: SleepSegment[];
+  /** Bo'laklar orasidagi uyg'oq vaqt (ms, [boshi, oxiri]): gipnogrammada uyg'oq qatorida. */
+  gaps: [number, number][];
+  /** Shu kuni kechadan tashqari uxlangan vaqtlar (kunduzgi uyqu). */
+  naps: SleepNap[];
   scores?: SleepScores;
 };
 
@@ -179,30 +191,84 @@ export function toSegment(r: Record<string, unknown>): SleepSegment | null {
 
 // ---------------------------------------------------------------- kechalar
 
-/** Bo'laklarni uyg'ongan kun bo'yicha kechalarga birlashtiradi (yangisi birinchi). */
-export function groupNights(segments: SleepSegment[]): SleepNight[] {
-  const byKey = new Map<string, SleepSegment[]>();
-  for (const s of segments) {
-    const key = dateKey(s.up);
-    byKey.set(key, [...(byKey.get(key) ?? []), s]);
+const overlaps = (a: SleepSegment, b: SleepSegment) => a.down < b.up && b.down < a.up;
+
+/**
+ * Vaqt bo'yicha ustma-ust tushgan bo'laklardan bittasi qoladi: eng uzuni (teng bo'lsa aniq uyqu). Soat bir kechani
+ * qayta o'qishda boshqacha `down` bilan (bir necha daqiqa farq yoki to'liq bo'lmagan va to'liq varianti) berishi
+ * mumkin. Ikkalasi qo'shilsa davomiylik oshib ketadi (masalan 02:55 → 10:36 kechada 12 s 34 daq).
+ */
+export function dropOverlaps(segments: SleepSegment[]): SleepSegment[] {
+  const span = (s: SleepSegment) => s.up - s.down;
+  const ranked = [...segments].sort((a, b) => span(b) - span(a) || Number(b.precise) - Number(a.precise));
+  const kept: SleepSegment[] = [];
+  for (const s of ranked) if (!kept.some((k) => overlaps(s, k))) kept.push(s);
+  return kept.sort((a, b) => b.down - a.down);
+}
+
+/**
+ * Bitta uyqu ichidagi eng uzun uzilish. Tunda turib, qaytib yotish shu uyquning davomi (oradagi vaqt uyg'oqlik);
+ * undan uzun tanaffusdan keyingi uyqu (masalan kunduzgi) alohida.
+ */
+const MAX_GAP_MS = 2 * 60 * 60 * 1000;
+/** Bo'laklar orasidagi shundan qisqa bo'shliq uyg'onish hisoblanmaydi (yaxlitlash farqi). */
+const MIN_GAP_MS = 60_000;
+
+/** Bo'laklarni uyqularga ajratadi: oldingisidan `MAX_GAP_MS` gacha keyin boshlangan bo'lak o'sha uyquning davomi. */
+function sessions(segments: SleepSegment[]): SleepSegment[][] {
+  const out: SleepSegment[][] = [];
+  let end = -Infinity;
+  for (const s of [...segments].sort((a, b) => a.down - b.down)) {
+    if (out.length > 0 && s.down - end <= MAX_GAP_MS) out[out.length - 1].push(s);
+    else out.push([s]);
+    end = Math.max(end, s.up);
   }
+  return out;
+}
+
+const sumOf = (segs: SleepSegment[], f: (s: SleepSegment) => number) => segs.reduce((acc, s) => acc + f(s), 0);
+const endOf = (segs: SleepSegment[]) => Math.max(...segs.map((s) => s.up));
+
+/**
+ * Bo'laklarni kechalarga yig'adi (yangisi birinchi). Har uyg'ongan kunga bitta kecha: o'sha kuni tugagan eng uzun
+ * uyqu. Shu kuni tugagan boshqa uyqular kunduzgi uyqu (`naps`), kechaga qo'shilmaydi.
+ */
+export function groupNights(segments: SleepSegment[]): SleepNight[] {
+  const byKey = new Map<string, SleepSegment[][]>();
+  for (const session of sessions(segments)) {
+    const key = dateKey(endOf(session));
+    byKey.set(key, [...(byKey.get(key) ?? []), session]);
+  }
+  const asleep = (segs: SleepSegment[]) => sumOf(segs, (s) => s.totalMin);
   const nights: SleepNight[] = [];
   for (const [key, list] of byKey) {
-    const segs = [...list].sort((a, b) => a.down - b.down);
-    const sum = (f: (s: SleepSegment) => number) => segs.reduce((acc, s) => acc + f(s), 0);
+    const segs = list.reduce((a, b) => (asleep(b) > asleep(a) ? b : a));
+    // Soat kechani uyg'ongan joyidan bo'laklarga bo'ladi: oradagi vaqt hech bir qatorga kirmaydi, uyg'oqlik shu.
+    const gaps: [number, number][] = [];
+    let end = segs[0].up;
+    for (const s of segs.slice(1)) {
+      if (s.down - end >= MIN_GAP_MS) gaps.push([end, s.down]);
+      end = Math.max(end, s.up);
+    }
+    const gapMin = Math.round(gaps.reduce((acc, [a, b]) => acc + (b - a), 0) / 60_000);
     const main = segs.reduce((a, b) => (b.totalMin > a.totalMin ? b : a));
     nights.push({
       key,
       down: segs[0].down,
-      up: Math.max(...segs.map((s) => s.up)),
-      totalMin: sum((s) => s.totalMin),
-      deepMin: sum((s) => s.deepMin),
-      lightMin: sum((s) => s.lightMin),
-      remMin: sum((s) => s.remMin),
-      awakeMin: sum((s) => s.awakeMin),
-      wakeCount: sum((s) => s.wakeCount),
+      up: endOf(segs),
+      totalMin: asleep(segs),
+      deepMin: sumOf(segs, (s) => s.deepMin),
+      lightMin: sumOf(segs, (s) => s.lightMin),
+      remMin: sumOf(segs, (s) => s.remMin),
+      awakeMin: sumOf(segs, (s) => s.awakeMin) + gapMin,
+      wakeCount: sumOf(segs, (s) => s.wakeCount) + gaps.length,
       precise: segs.some((s) => s.precise),
       segments: segs,
+      gaps,
+      naps: list
+        .filter((x) => x !== segs)
+        .map((x) => ({ down: x[0].down, up: endOf(x), totalMin: asleep(x) }))
+        .sort((a, b) => a.down - b.down),
       scores: main.scores,
     });
   }
@@ -266,7 +332,8 @@ export async function loadSleep(): Promise<void> {
     return;
   }
   const [stored, at] = await Promise.all([getJSON<SleepSegment[]>(STORE_KEY), getJSON<number>(SYNCED_AT_KEY)]);
-  segmentsCache ??= stored ?? [];
+  // Eski build'lar ustma-ust bo'laklarni ham saqlagan: o'qishda tozalanadi.
+  segmentsCache ??= dropOverlaps(stored ?? []);
   syncedAt ??= at;
   notify();
 }
@@ -324,25 +391,28 @@ export async function syncSleep(): Promise<SleepSyncResult> {
   const fresh: SleepSegment[] = [];
   for (const r of read.records) {
     const seg = toSegment(r);
-    // Tekshirish uchun: qator uzunligi va davomiylik (kodlash taxminini soatda tasdiqlash).
+    // Tekshirish uchun (Soat → "Sinov va diagnostika (jurnal)"): bo'lak qachondan qachongacha, soat bergan daqiqalar
+    // (all, deep, light) va holat qatoridan sanalgani (rem, awake), qator uzunligi va bitta belgi soniyasi.
+    const when = seg ? `${dateKey(seg.down).slice(5)} ${clock(seg.down)}→${clock(seg.up)} (${Math.round((seg.up - seg.down) / 60000)} daq)` : "yaroqsiz";
     logWatch(
-      `[sleep] ${r.precise ? "aniq" : "oddiy"} all=${num(r.all)} deep=${num(r.deep)} light=${num(r.light)} ` +
-        `wake=${num(r.wake)} q=${num(r.quality)} line=${typeof r.line === "string" ? r.line.length : 0} ` +
-        `pt=${num(r.pointSec)} ${seg ? `${Math.round((seg.up - seg.down) / 60000)} daq` : "yaroqsiz"}`,
+      `[sleep] ${r.precise ? "aniq" : "oddiy"} ${when} day=${String(r.day ?? "")} all=${num(r.all)} ` +
+        `deep=${num(r.deep)} light=${num(r.light)} rem=${seg?.remMin ?? 0} awake=${seg?.awakeMin ?? 0} ` +
+        `wake=${num(r.wake)} q=${num(r.quality)} line=${typeof r.line === "string" ? r.line.length : 0} pt=${num(r.pointSec)}`,
     );
     if (seg) fresh.push(seg);
   }
 
   await loadSleep();
-  const freshDowns = new Set(fresh.map((s) => s.down));
+  // Yangi o'qilgan bo'lak u bilan ustma-ust tushgan saqlangan bo'lak(lar)ning o'rnini oladi.
+  const latest = dropOverlaps(fresh);
   const keepFrom = Date.now() - KEEP_DAYS * DAY_MS;
-  const merged = [...fresh, ...(segmentsCache ?? []).filter((s) => !freshDowns.has(s.down))]
+  const merged = [...latest, ...(segmentsCache ?? []).filter((s) => !latest.some((f) => overlaps(s, f)))]
     .filter((s) => s.up >= keepFrom)
     .sort((a, b) => b.down - a.down);
   segmentsCache = merged;
   syncedAt = Date.now();
   await Promise.all([setJSON(STORE_KEY, merged), setJSON(SYNCED_AT_KEY, syncedAt)]);
   notify();
-  logWatch(`[sleep] ${read.outcome}: ${fresh.length} bo'lak`);
-  return { ok: true, nights: groupNights(fresh).length };
+  logWatch(`[sleep] ${read.outcome}: ${fresh.length} bo'lak, ustma-ust tushmagani ${latest.length}`);
+  return { ok: true, nights: groupNights(latest).length };
 }
