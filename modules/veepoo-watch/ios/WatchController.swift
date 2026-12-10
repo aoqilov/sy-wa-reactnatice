@@ -37,6 +37,12 @@ final class WatchController {
     log: { [weak self] message in self?.log(message) }
   )
 
+  /// Soatning klassik Bluetooth kalitlari (qo'ng'iroq va musiqa): BtAudioChannel.swift.
+  private lazy var btAudio = BtAudioChannel(
+    emit: { [weak self] type, fields in self?.emitData(type, fields) },
+    log: { [weak self] message in self?.log(message) }
+  )
+
   init(emitEvent: @escaping (_ name: String, _ body: [String: Any?]) -> Void) {
     self.emitEvent = emitEvent
     sdk = VPBleCentralManage.sharedBleManager()
@@ -309,6 +315,23 @@ final class WatchController {
     lastDataSync = nil
     emitConn("ready")
     emitDeviceInfo()
+    // SDK ulanishdagi o'z buyruqlarini tugatgach: musiqa kaliti telefonda qolishi uchun (BtAudioChannel).
+    let token = session
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+      guard let self = self, self.ready, self.session == token else { return }
+      self.btAudio.onConnected()
+    }
+  }
+
+  /// Soatdagi qo'ng'iroq va musiqa kalitlari hamda audio aloqa holati. Hodisa "btInfo".
+  func readBtInfo() {
+    guard requireReady("readBtInfo") else { return }
+    btAudio.read()
+  }
+
+  func setBtSwitches(call: Bool, media: Bool) {
+    guard requireReady("setBtSwitches") else { return }
+    btAudio.set(call: call, media: media)
   }
 
   /// Android'dagi "pwd" va "features" hodisalari: versiyalar va imkoniyatlar (watch-info.ts yig'adi).

@@ -18,6 +18,7 @@ import { missingNativeFunctions } from "@/shared/watch/measure";
 import { FEATURE_KEYS, isAutoMeasureSupported, type WatchFeatureKey } from "@/shared/watch/watch-info";
 import { BatteryIndicator } from "@/widgets/app-header/battery-indicator";
 
+import { BtAudioCard } from "./components/bt-audio-card";
 import { CallForwardCard } from "./components/call-forward-card";
 import { CallNotifyCard } from "./components/call-notify-card";
 import { WatchDevPanel } from "./WatchDevPanel";
@@ -145,6 +146,8 @@ export function FeatureWatch() {
           o'z platformasida chiqadi. */}
       <CallForwardCard connected={ready} />
       <CallNotifyCard connected={ready} />
+      {/* Soatdagi "Связь" bo'limi: qo'ng'iroqda soat orqali gaplashish va musiqa soat dinamigidan */}
+      <BtAudioCard connected={ready} />
 
       {/* Versiya va imkoniyatlar soatdan ulanish paytida keladi: soat avval ulangan bo'lsa, qayta ulash kerak */}
       {ready && info.firmware === null ? (

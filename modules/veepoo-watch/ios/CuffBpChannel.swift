@@ -1,6 +1,5 @@
 import CoreBluetooth
 import Foundation
-import ObjectiveC
 import VeepooBleSDK
 
 /**
@@ -15,9 +14,8 @@ import VeepooBleSDK
  *   1-2 yuqori bosim, 3-4 quyi bosim (little-endian), 5 = 10 — o'lchov tugadi, 6 holat, 8 puls,
  *   9-10 yostiqchadagi bosim, 11 `rate`.
  *
- * Kadrni SDK ulagan `CBPeripheral` ga to'g'ridan-to'g'ri yozamiz. Javobni o'qish uchun SDK'ning
- * `CBPeripheralDelegate` sinfidagi `peripheral:didUpdateValueForCharacteristic:error:` metodiga ObjC runtime
- * orqali "quloq" ulanadi: avval biz kadrni ko'ramiz, keyin SDK'ning o'z metodi o'zgarishsiz chaqiriladi.
+ * Kadrni SDK ulagan `CBPeripheral` ga to'g'ridan-to'g'ri yozamiz, javobni SDK delegate'iga ulangan "quloq" orqali
+ * o'qiymiz (WatchNotifyTap.swift): avval biz kadrni ko'ramiz, keyin SDK'ning o'z metodi o'zgarishsiz chaqiriladi.
  *
  * JS'ga Android bilan bir xil `cuffBp` hodisasi ketadi (measure.ts o'zgarmaydi).
  *
@@ -26,10 +24,6 @@ import VeepooBleSDK
  * - delegate SDK'ning qaysi sinfi ekanligi (jurnalga yoziladi).
  */
 final class CuffBpChannel {
-  static let serviceUUID = CBUUID(string: "F0080001-0451-4000-B000-000000000000")
-  static let notifyUUID = CBUUID(string: "F0080002-0451-4000-B000-000000000000")
-  static let writeUUID = CBUUID(string: "F0080003-0451-4000-B000-000000000000")
-
   /// Android `EVPCuffBPTestStatus` nomlari (measure.ts dagi CUFF_ERROR / CUFF_OK_STATUS shularni kutadi).
   private static let statusNames: [UInt8: String] = [
     0: "EMPTY",
@@ -61,12 +55,12 @@ final class CuffBpChannel {
   /// O'lchovni boshlaydi. Yozib bo'lmasa (ulanmagan, xizmat topilmadi) `cuffBp {unsupported: true}` yuboradi:
   /// JS bu holatda "soatda o'lchash" oqimiga o'tadi (use-measurement.ts).
   func start(rawFlag: Bool) {
-    guard let target = writeTarget() else {
+    guard let target = WatchNotifyTap.writeTarget() else {
       log("[cuffBp] yozish kanali topilmadi")
       emit("cuffBp", ["unsupported": true])
       return
     }
-    guard installTap(on: target.peripheral) else {
+    guard WatchNotifyTap.listen("cuffBp", on: target.peripheral, log: log, { [weak self] c in self?.handle(c) }) else {
       log("[cuffBp] delegate topilmadi, javobni o'qib bo'lmaydi")
       emit("cuffBp", ["unsupported": true])
       return
@@ -74,40 +68,19 @@ final class CuffBpChannel {
     let bpType = VPBleCentralManage.sharedBleManager()?.peripheralModel?.bloodPressureType ?? 0
     log("[cuffBp] start, bloodPressureType=\(bpType)")
     active = true
-    write(target, [0x90, 0x01, 0x05, rawFlag ? 0x01 : 0x00])
+    WatchNotifyTap.write(target, [0x90, 0x01, 0x05, rawFlag ? 0x01 : 0x00])
   }
 
   func stop() {
     active = false
-    guard let target = writeTarget() else { return }
-    write(target, [0x90, 0x00, 0x05, 0x01])
-  }
-
-  // MARK: - Yozish
-
-  private func writeTarget() -> (peripheral: CBPeripheral, characteristic: CBCharacteristic)? {
-    guard
-      let peripheral = VPBleCentralManage.sharedBleManager()?.peripheralModel?.peripheral,
-      peripheral.state == .connected,
-      let service = peripheral.services?.first(where: { $0.uuid == Self.serviceUUID }),
-      let characteristic = service.characteristics?.first(where: { $0.uuid == Self.writeUUID })
-    else { return nil }
-    return (peripheral: peripheral, characteristic: characteristic)
-  }
-
-  private func write(_ target: (peripheral: CBPeripheral, characteristic: CBCharacteristic), _ head: [UInt8]) {
-    var frame = [UInt8](repeating: 0, count: 20)
-    frame.replaceSubrange(0..<head.count, with: head)
-    // synapse-soat: writeNoResponse. Xususiyat buni qo'llamasa, javobli yozish.
-    let type: CBCharacteristicWriteType =
-      target.characteristic.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
-    target.peripheral.writeValue(Data(frame), for: target.characteristic, type: type)
+    guard let target = WatchNotifyTap.writeTarget() else { return }
+    WatchNotifyTap.write(target, [0x90, 0x00, 0x05, 0x01])
   }
 
   // MARK: - Javobni o'qish
 
   private func handle(_ characteristic: CBCharacteristic) {
-    guard active, characteristic.uuid == Self.notifyUUID, let data = characteristic.value, data.count >= 12 else {
+    guard active, characteristic.uuid == WatchNotifyTap.notifyUUID, let data = characteristic.value, data.count >= 12 else {
       return
     }
     let b = [UInt8](data)
@@ -124,34 +97,5 @@ final class CuffBpChannel {
       "raw": b.map { String(format: "%02x", $0) }.joined(separator: " "),
     ])
     if flag { active = false }
-  }
-
-  /// Faol kanal (quloq bitta: SDK delegate'i ilova davomida bir xil sinf).
-  private static weak var current: CuffBpChannel?
-  private static var hookedClasses = Set<ObjectIdentifier>()
-  private static let selector = NSSelectorFromString("peripheral:didUpdateValueForCharacteristic:error:")
-
-  /// SDK delegate sinfining `peripheral:didUpdateValueForCharacteristic:error:` metodini o'raydi.
-  /// Sinf uchun bir marta bajariladi; SDK'ning asl metodi har doim chaqiriladi.
-  private func installTap(on peripheral: CBPeripheral) -> Bool {
-    Self.current = self
-    guard let delegate = peripheral.delegate, let cls: AnyClass = object_getClass(delegate) else { return false }
-    let key = ObjectIdentifier(cls)
-    if Self.hookedClasses.contains(key) { return true }
-    guard let method = class_getInstanceMethod(cls, Self.selector) else { return false }
-
-    typealias Original = @convention(c) (AnyObject, Selector, CBPeripheral, CBCharacteristic, NSError?) -> Void
-    let original = unsafeBitCast(method_getImplementation(method), to: Original.self)
-    let selector = Self.selector
-    let tap: @convention(block) (AnyObject, CBPeripheral, CBCharacteristic, NSError?) -> Void = {
-      object, peripheral, characteristic, error in
-      if error == nil { CuffBpChannel.current?.handle(characteristic) }
-      original(object, selector, peripheral, characteristic, error)
-    }
-    // Metod ota sinfda bo'lsa, class_replaceMethod uni shu sinfga qo'shadi; `original` ota sinfnikini chaqiradi.
-    class_replaceMethod(cls, Self.selector, imp_implementationWithBlock(tap), method_getTypeEncoding(method))
-    Self.hookedClasses.insert(key)
-    log("[cuffBp] quloq ulandi: \(NSStringFromClass(cls))")
-    return true
   }
 }

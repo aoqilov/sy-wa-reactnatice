@@ -64,6 +64,8 @@ class VeepooWatchWeb extends NativeModule<VeepooWatchEvents> {
   setCallNotifications(_on: boolean): void {}
   sendIncomingCall(_name: string, _number: string): void {}
   endIncomingCall(): void {}
+  readBtInfo(): void {}
+  setBtSwitches(_call: boolean, _media: boolean): void {}
   setCallForwarding(_on: boolean): void {}
   getCallForwardStatus(): CallForwardStatus {
     return { enabled: false, listening: false, phoneState: false, callLog: false, contacts: false, answerCalls: false };

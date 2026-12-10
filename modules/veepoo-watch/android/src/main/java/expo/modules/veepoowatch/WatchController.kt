@@ -1674,42 +1674,56 @@ class WatchController private constructor(context: Context) {
     emitData("notifySent", "variant" to kind.name, "title" to title, "body" to body)
   }
 
-  // ---------------------------------------------------------------- musiqa telefonda (soatning klassik Bluetooth'i)
+  // ---------------------------------------------------------------- soatning klassik Bluetooth'i: qo'ng'iroq va musiqa
+  //
+  // Soatdagi "Связь" bo'limi: "BT звонок" (BTInfo.isBTOpen: qo'ng'iroqda soat dinamigi va mikrofoni orqali gaplashish)
+  // va "Медиа-аудио" (isAudioOpen: musiqa soat dinamigidan). "Подключено" qatori — BTInfo.status
+  // (CONNECTED / DISCONNECTED / BROADCASTING: soat telefon ulanishini kutyapti).
   //
   // SDK soatning klassik Bluetooth'iga o'zi ulanadi (setAutoConnectBTBySdk, standart qiymati true) va bunda telefonni
   // soatga qo'ng'iroq (HFP) bilan birga media (A2DP) profili orqali ham ulaydi (AAR: "connectDeviceA2dp"): natijada
   // musiqa soat dinamigidan chiqadi. Foydalanuvchi qarori (2026-12-08): qo'ng'iroq soatda, musiqa telefonda.
-  // Shuning uchun har ulanishda soatdagi "media" kaliti (BTInfo.isAudioOpen; iOS SDK'da mediaSwitchOpen) o'chiriladi,
-  // BT va avto-ulanish esa yoqiq qoladi (qo'ng'iroq soatda ishlashi uchun).
-  // setBTStatus yuboradigan baytlar (AAR'dan): [0xBD, 1, btOpen ? (autoCon ? 1 : 2) : 0, audio, p4 ? 2 : 1].
-  // Birinchi ikki parametr tartibi hujjatlanmagan, shuning uchun ikkalasiga ham true beriladi (tartib ahamiyatsiz).
+  // Shuning uchun har ulanishda media kaliti o'chiriladi, agar foydalanuvchi uni ilovadan yoqmagan bo'lsa
+  // (KEY_MEDIA_ON_WATCH; ilovadagi "Soat dinamigi" kartasi).
+  //
+  // Baytlar (AAR'dan; iOS'da BtAudioChannel.swift xuddi shularni o'zi yozadi):
+  // - yozish (setBTStatus): [0xBD, 1, btOpen ? (autoCon ? 1 : 2) : 0, audio, p4 ? 2 : 1]; o'qish: [0xBD, 2];
+  // - javob: [0xBD, op (1 yozish, 2 o'qish, 3 soatning o'zi xabari, 0 qo'llanmaydi), natija (1 muvaffaqiyat), holat,
+  //   bt (0 o'chiq, 1 yoqiq + avto-ulanish, 2 yoqiq), audio, juftlangan].
+  // setBTStatus'ga btOpen va autoCon bir xil qiymat bilan beriladi: qo'ng'iroq yoqilsa avto-ulanish ham yoqiq bo'ladi.
   // 4-parametrga SDK'ning o'zi ham doim false beradi.
 
   @Volatile private var mediaOffSent = false
 
+  private fun mediaOnWatch(): Boolean = prefs.getBoolean(KEY_MEDIA_ON_WATCH, false)
+
   private fun btInfoListener(): IDeviceBTInfoListener = object : IDeviceBTInfoListener {
     override fun onDeviceBTFunctionNotSupport() {
-      emitData("btInfo", "supported" to false)
+      emitData("btInfo", "op" to "unsupported", "supported" to false)
     }
 
-    override fun onDeviceBTInfoReadSuccess(info: BTInfo) = onBtInfo(info)
+    override fun onDeviceBTInfoReadSuccess(info: BTInfo) = onBtInfo(info, "read")
 
-    override fun onDeviceBTInfoReport(info: BTInfo) = onBtInfo(info)
+    override fun onDeviceBTInfoReport(info: BTInfo) = onBtInfo(info, "report")
 
-    override fun onDeviceBTInfoSettingSuccess(info: BTInfo) = onBtInfo(info)
+    override fun onDeviceBTInfoSettingSuccess(info: BTInfo) = onBtInfo(info, "set")
 
     override fun onDeviceBTInfoReadFailed() {
+      emitData("btInfo", "op" to "readFailed")
       emitData("error", "op" to "readBTInfo", "message" to "Soatning Bluetooth holatini o'qib bo'lmadi")
     }
 
     override fun onDeviceBTInfoSettingFailed() {
-      emitData("error", "op" to "setBTStatus", "message" to "Soatning media kalitini o'chirib bo'lmadi")
+      emitData("btInfo", "op" to "setFailed")
+      emitData("error", "op" to "setBTStatus", "message" to "Soatning qo'ng'iroq/musiqa kalitlarini o'zgartirib bo'lmadi")
     }
   }
 
-  private fun onBtInfo(info: BTInfo) {
+  private fun onBtInfo(info: BTInfo, op: String) {
     emitData(
       "btInfo",
+      "op" to op,
+      "supported" to true,
       "status" to info.status.name,
       "btOpen" to info.isBTOpen,
       "autoConnect" to info.isAutoCon,
@@ -1717,7 +1731,7 @@ class WatchController private constructor(context: Context) {
       "paired" to info.isHavePairInfo,
     )
     // Bir ulanishda bir marta: foydalanuvchi soatning o'zida media'ni qayta yoqsa, unga qarshi kurashmaymiz.
-    if (!ready || !info.isBTOpen || !info.isAudioOpen || mediaOffSent) return
+    if (!ready || !info.isBTOpen || !info.isAudioOpen || mediaOffSent || mediaOnWatch()) return
     mediaOffSent = true
     safe("setBTStatus") { manager.setBTStatus(true, true, false, false, writer("setBTStatus")) }
   }
@@ -1725,6 +1739,24 @@ class WatchController private constructor(context: Context) {
   private fun keepMediaOnPhone() = safe("readBTInfo") {
     if (!ready) return@safe
     manager.readBTInfo(writer("readBTInfo"), btInfoListener())
+  }
+
+  /** Soatdagi qo'ng'iroq va musiqa kalitlari hamda audio aloqa holati. Hodisa "btInfo". */
+  fun readBtInfo() = safe("readBTInfo") {
+    if (!requireReady("readBtInfo")) return@safe
+    manager.readBTInfo(writer("readBTInfo"), btInfoListener())
+  }
+
+  /**
+   * [call] — qo'ng'iroqda soat orqali gaplashish ("BT звонок"), [media] — musiqa soat dinamigidan ("Медиа-аудио").
+   * Musiqa tanlovi saqlanadi: o'chiq bo'lsa, soat har ulanganda media kaliti o'chiriladi. Hodisa "btInfo" {op: "set"}.
+   */
+  fun setBtSwitches(call: Boolean, media: Boolean) = safe("setBTStatus") {
+    if (!requireReady("setBtSwitches")) return@safe
+    prefs.edit().putBoolean(KEY_MEDIA_ON_WATCH, media).apply()
+    mediaOffSent = true // shu ulanishda avtomatik o'chirish foydalanuvchi tanlovini qaytarmasin
+    manager.registerBTInfoListener(btInfoListener())
+    manager.setBTStatus(call, call, media, false, writer("setBTStatus"))
   }
 
   // ---------------------------------------------------------------- qo'ng'iroq (sinov bosqichi)
@@ -2483,6 +2515,7 @@ class WatchController private constructor(context: Context) {
     // Fonda ulanib turish
     private const val PREFS_NAME = "veepoo_watch"
     private const val KEY_KEEP_ID = "keep_alive_id"
+    private const val KEY_MEDIA_ON_WATCH = "bt_media_on_watch" // "Soat dinamigi" kartasidagi musiqa kaliti
     private val RECONNECT_DELAYS_MS = longArrayOf(5_000L, 15_000L, 60_000L, 120_000L, 300_000L)
     private const val RECONNECT_TIMEOUT_MS = 40_000L // bitta qayta ulanish urinishi shundan uzoq cho'zilmasin
     private const val INIT_RECONNECT_DELAY_MS = 500L

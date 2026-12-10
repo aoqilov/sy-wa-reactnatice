@@ -180,6 +180,9 @@ class VeepooWatchModule : Module() {
     Function("setCallNotifications") { on: Boolean -> controller().setCallNotifications(on) }
     Function("sendIncomingCall") { name: String, number: String -> controller().sendIncomingCall(name, number) }
     Function("endIncomingCall") { controller().endIncomingCall() }
+    // Soatning klassik Bluetooth'i: qo'ng'iroqda soat orqali gaplashish va musiqa soat dinamigidan
+    Function("readBtInfo") { controller().readBtInfo() }
+    Function("setBtSwitches") { call: Boolean, media: Boolean -> controller().setBtSwitches(call, media) }
     // Faollik: bugungi qadam/kkal/masofa va soatga shaxsiy ma'lumot + maqsadlar
     Function("readSteps") { controller().readSteps() }
     Function("readSleep") { controller().readSleep() }

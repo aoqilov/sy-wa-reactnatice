@@ -130,6 +130,18 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
   endIncomingCall(): void;
 
   /**
+   * Soatning klassik Bluetooth'i (soatdagi "Связь" bo'limi). Hodisa "btInfo": `{op: "read" | "set" | "report",
+   * supported: true, status: "CONNECTED" | "DISCONNECTED" | "BROADCASTING", btOpen, autoConnect, media, paired}`,
+   * `{op: "readFailed" | "setFailed"}` yoki `{op: "unsupported", supported: false}`. Eski build'da yo'q.
+   */
+  readBtInfo?(): void;
+  /**
+   * `call` — qo'ng'iroqda soat dinamigi va mikrofoni orqali gaplashish ("BT звонок"), `media` — musiqa soat
+   * dinamigidan ("Медиа-аудио"). Musiqa tanlovi native'da saqlanadi: o'chiq bo'lsa, soat har ulanganda o'chiriladi.
+   */
+  setBtSwitches?(call: boolean, media: boolean): void;
+
+  /**
    * Haqiqiy qo'ng'iroqlarni soatga uzatish (kalit saqlanadi, ilova qayta ochilganda ham yoqiq qoladi).
    * Ruxsatlarni JS oldindan so'raydi. Hodisalar: "callForward" (holat), "callIncoming", "callAction" {action, ok}.
    */
