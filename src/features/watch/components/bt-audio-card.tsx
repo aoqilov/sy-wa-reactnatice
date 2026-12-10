@@ -1,5 +1,5 @@
 import Octicons from "@expo/vector-icons/Octicons";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 
 import { CusCard, CusSwitch, CusText } from "@/components/ui";
@@ -11,6 +11,8 @@ import watchModule, { type WatchEvent } from "../../../../modules/veepoo-watch";
 
 /** Soat javobi odatda 1 s ichida keladi; kelmasa kalit avvalgi holatiga qaytadi. */
 const SET_TIMEOUT_MS = 6_000;
+/** Holatni o'qishga javob shu vaqtda kelmasa, kartada "o'qilmadi" va "Qayta o'qish" chiqadi. */
+const READ_TIMEOUT_MS = 8_000;
 
 type BtStatus = "CONNECTED" | "DISCONNECTED" | "BROADCASTING";
 type BtState = { call: boolean; media: boolean; status: BtStatus | null };
@@ -35,12 +37,27 @@ export function BtAudioCard({ connected }: { connected: boolean }) {
   const t = useT();
   const primary = useThemeColor("primary", "#1E6FEB");
   const [state, setState] = useState<BtState | null>(null);
+  /** Soat "qo'llanmaydi" deb javob berdi (javob kadrida op 0). */
   const [unsupported, setUnsupported] = useState(false);
+  /** Holat o'qilmadi: soat xato qaytardi yoki READ_TIMEOUT_MS ichida javob bermadi. */
+  const [readFailed, setReadFailed] = useState(false);
   const [wanted, setWanted] = useState<Wanted | null>(null);
   const [failed, setFailed] = useState(false);
   /** Yuborilgan qiymat (hodisa tinglovchisi eskirgan holatni ko'rmasligi uchun ref'da ham). */
   const pending = useRef<Wanted | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const readTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  /** Soatdan holatni so'raydi; javob kelmasa "o'qilmadi" ko'rinadi (karta jimgina bo'sh turmasligi uchun). */
+  const requestRead = useCallback(() => {
+    clearTimeout(readTimer.current);
+    readTimer.current = setTimeout(() => setReadFailed(true), READ_TIMEOUT_MS);
+    try {
+      watchModule?.readBtInfo?.();
+    } catch {
+      // javob kelmaydi: taymer "o'qilmadi" ni ko'rsatadi
+    }
+  }, []);
 
   useEffect(() => {
     const watch = watchModule;
@@ -54,7 +71,13 @@ export function BtAudioCard({ connected }: { connected: boolean }) {
     const sub = watch.addListener("event", (e: WatchEvent) => {
       if (e.type !== "btInfo") return;
       if (e.op === "unsupported") {
+        clearTimeout(readTimer.current);
         setUnsupported(true);
+        return;
+      }
+      if (e.op === "readFailed") {
+        clearTimeout(readTimer.current);
+        setReadFailed(true);
         return;
       }
       if (e.op === "setFailed") {
@@ -62,27 +85,28 @@ export function BtAudioCard({ connected }: { connected: boolean }) {
         return;
       }
       if (e.supported !== true) return;
+      clearTimeout(readTimer.current);
+      setReadFailed(false);
       const next: BtState = { call: e.btOpen === true, media: e.media === true, status: asStatus(e.status) };
       setState(next);
       const sent = pending.current;
       if (e.op === "set" && sent) settle(next.call === sent.call && (!sent.call || next.media === sent.media));
     });
-    try {
-      watch.readBtInfo?.();
-    } catch {
-      // eski build: karta holatsiz turadi
-    }
+    requestRead();
     return () => {
       sub.remove();
       clearTimeout(timer.current);
+      clearTimeout(readTimer.current);
       pending.current = null;
       setWanted(null);
       // Uzilganda eski holat ("Ulangan") ko'rinib qolmasin: qayta ulanganda soatdan yangidan o'qiladi.
       setState(null);
+      setUnsupported(false);
+      setReadFailed(false);
     };
-  }, [connected]);
+  }, [connected, requestRead]);
 
-  if (!available() || unsupported) return null;
+  if (!available()) return null;
 
   const send = (next: Wanted) => {
     const watch = watchModule;
@@ -152,6 +176,35 @@ export function BtAudioCard({ connected }: { connected: boolean }) {
         </View>
         <CusSwitch value={call && media} onValueChange={(v) => send({ call, media: v })} disabled={!canSet || !call} />
       </View>
+
+      {/* Holat hali yo'q: sababini ko'rsatamiz (avval karta bunday paytda butunlay yashirinardi) */}
+      {connected && state === null ? (
+        unsupported ? (
+          <CusText variant="caption" tone="warning">
+            {t("watchInfo.btAudio.unsupported")}
+          </CusText>
+        ) : readFailed ? (
+          <View className="gap-1">
+            <CusText variant="caption" tone="danger">
+              {t("watchInfo.btAudio.readFailed")}
+            </CusText>
+            <CusText
+              variant="caption"
+              tone="primary"
+              onPress={() => {
+                setReadFailed(false);
+                requestRead();
+              }}
+            >
+              {t("watchInfo.btAudio.retry")}
+            </CusText>
+          </View>
+        ) : (
+          <CusText variant="caption" tone="muted">
+            {t("watchInfo.btAudio.loading")}
+          </CusText>
+        )
+      ) : null}
 
       {statusText ? (
         <View className="flex-row items-center justify-between gap-3">
