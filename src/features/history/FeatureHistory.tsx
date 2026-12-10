@@ -7,7 +7,7 @@ import { CusScrollView, CusText } from "@/components/ui";
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import { activityAvailable, StepsHistoryCard } from "@/features/activity";
 import { BodyHistoryCard, refreshBodyFromWatch } from "@/features/body";
-import { PersonTabs, useHistoryPerson } from "@/features/family";
+import { PersonSelect, useHistoryPerson } from "@/features/family";
 import { SleepHistoryCard, useSleep } from "@/features/sleep";
 import type { TranslationKey } from "@/shared/i18n/translations";
 import { useT } from "@/shared/i18n/use-t";
@@ -28,7 +28,7 @@ import { Period } from "./lib/summarize";
 export function FeatureHistory({ focusKey }: { focusKey?: MetricKey }) {
   const router = useRouter();
   const t = useT();
-  const [period, setPeriod] = useState<Period>("7d");
+  const [period, setPeriod] = useState<Period>("today");
   const relative = useHistoryPerson();
   const person = relative?.user.id ?? null;
   const { summaries, loading, sync, refresh, connected, latestAt } = useHistory(period, { person });
@@ -49,7 +49,7 @@ export function FeatureHistory({ focusKey }: { focusKey?: MetricKey }) {
 
   return (
     <View className="flex-1 bg-background">
-      <PersonTabs />
+      <PersonSelect />
       <PeriodTabs value={period} onChange={setPeriod} />
       {relative ? (
         <RelativeBar name={relative.name} latestAt={latestAt} />

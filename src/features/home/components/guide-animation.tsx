@@ -11,7 +11,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, ClipPath, Defs, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
 import { CusText } from "@/components/ui";
 import type { TranslationKey } from "@/shared/i18n/translations";
@@ -358,9 +358,7 @@ function TemperatureScene({ t, color, muted }: SceneProps) {
   );
 }
 
-// ---- EKG: boshqa qo'l barmog'i elektrodga tegadi, to'lqin chiziladi ----
-
-const ECG_SCENE = ecgPath(190, 60, 2, 54);
+// ---- EKG: boshqa qo'l soatni ikki yonidan (elektrod) ushlaydi, to'lqin chiziladi ----
 
 /** Barmoq 0..1: 0 — uzoqda, 1 — elektrodga tegib turibdi (sikl boshida tushadi, oxirida ko'tariladi). */
 function touchAmount(v: number) {
@@ -368,7 +366,7 @@ function touchAmount(v: number) {
   return interpolate(v, [0, 0.2, 0.3, 0.9, 1], [0, 0, 1, 1, 0]);
 }
 
-/** Boshqa qo'l barmog'i soat korpusining tepasidagi elektrodga tegadi; tegib turganda halqa pulsatsiyasi. */
+/** Tana tarkibi: boshqa qo'l barmog'i soat korpusining tepasidagi elektrodga tegadi; tegib turganda halqa pulsatsiyasi. */
 function FingerTouch({ t, color }: { t: SharedValue<number>; color: string }) {
   const finger = useAnimatedProps(() => {
     const bottom = 62 + 44 * touchAmount(t.get());
@@ -386,28 +384,85 @@ function FingerTouch({ t, color }: { t: SharedValue<number>; color: string }) {
   );
 }
 
+// EKG oldidan holat (old tomondan): soatli qo'l ko'krak oldida gorizontal, kafti o'ngda. Boshqa qo'l pastdan
+// ko'tarilib, soatni ikki yonidan ushlaydi: bosh barmoq chap yonida, ko'rsatkich va o'rta barmoq o'ng yonida
+// (metall yonlar — elektrod). Tekkanda yonlar yaltiraydi va tepada EKG to'lqini chiziladi.
+
+const ECG_TOP = ecgPath(40, -12, 3, 80);
+/** Boshqa qo'l tegmagan paytda shuncha pastda turadi. */
+const ECG_LIFT = 40;
+const KNUCKLE = "#D9A47E";
+const METAL = "#CBD5E1";
+
+/** Boshqa qo'l bo'lagining y si: tegib turganda `y`, aks holda ECG_LIFT pastroqda. */
+function useLiftY(t: SharedValue<number>, y: number) {
+  return useAnimatedProps(() => ({ y: y + ECG_LIFT * (1 - touchAmount(t.get())) }));
+}
+
 function EcgScene({ t, color }: SceneProps) {
   const line = useAnimatedProps(() => {
     const p = Math.min(1, Math.max(0, (t.get() - 0.3) / 0.55));
-    return { strokeDashoffset: ECG_SCENE.length * (1 - p), opacity: t.get() > 0.92 ? (1 - t.get()) / 0.08 : 1 };
+    return { strokeDashoffset: ECG_TOP.length * (1 - p), opacity: t.get() > 0.92 ? (1 - t.get()) / 0.08 : 1 };
   });
+  const glow = useAnimatedProps(() => {
+    const p = (t.get() * 4) % 1;
+    return { r: 6 + 8 * p, opacity: 0.8 * touchAmount(t.get()) * (1 - p) };
+  });
+  const sleeve = useLiftY(t, 176);
+  const forearm = useLiftY(t, 146);
+  const palm = useLiftY(t, 118);
+  const thumb = useLiftY(t, 86);
+  const index = useLiftY(t, 86);
+  const middle = useLiftY(t, 92);
 
   return (
     <>
-      <ArmBody />
-      <Strap />
-      <WatchCase accent={color} />
-      <FingerTouch t={t} color={color} />
       <APath
-        d={ECG_SCENE.d}
+        d={ECG_TOP.d}
         fill="none"
         stroke={color}
         strokeWidth={2.5}
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeDasharray={`${ECG_SCENE.length} ${ECG_SCENE.length}`}
+        strokeDasharray={`${ECG_TOP.length} ${ECG_TOP.length}`}
         animatedProps={line}
       />
+
+      {/* Soatli qo'l: chapdan gorizontal, kafti (musht) o'ngda */}
+      <Rect x={-20} y={78} width={90} height={46} rx={18} fill={SLEEVE} />
+      <Rect x={50} y={84} width={160} height={34} rx={17} fill={SKIN} />
+      <Rect x={196} y={78} width={50} height={46} rx={18} fill={SKIN} />
+      {[90, 101, 112].map((y) => (
+        <Line key={y} x1={230} y1={y} x2={244} y2={y} stroke={KNUCKLE} strokeWidth={1.5} strokeLinecap="round" />
+      ))}
+
+      {/* Soat: tasma, korpus, ekran va metall yonlar (elektrod) */}
+      <Rect x={151} y={80} width={28} height={42} rx={5} fill={STRAP} />
+      <Rect x={143} y={83} width={44} height={36} rx={9} fill={CASE} />
+      <Rect x={148} y={88} width={34} height={26} rx={6} fill={SCREEN} />
+      <Rect x={154} y={98} width={22} height={3} rx={1.5} fill={color} opacity={0.9} />
+      <Rect x={154} y={104} width={14} height={3} rx={1.5} fill={color} opacity={0.5} />
+      <Rect x={140.5} y={90} width={4} height={22} rx={2} fill={METAL} />
+      <Rect x={185.5} y={90} width={4} height={22} rx={2} fill={METAL} />
+
+      {/* Boshqa qo'l: pastdan ko'tariladi; caption ostiga tushmasligi uchun kesiladi */}
+      <Defs>
+        <ClipPath id="ecg-hand-clip">
+          <Rect x={0} y={-60} width={SIZE} height={272} />
+        </ClipPath>
+      </Defs>
+      <G clipPath="url(#ecg-hand-clip)">
+        <ARect x={141} width={48} height={60} rx={8} fill={SLEEVE} animatedProps={sleeve} />
+        <ARect x={146} width={38} height={60} rx={12} fill={SKIN} animatedProps={forearm} />
+        <ARect x={136} width={58} height={44} rx={18} fill={SKIN} animatedProps={palm} />
+        <ARect x={130} width={13} height={44} rx={6.5} fill={SKIN} stroke={KNUCKLE} strokeWidth={1} animatedProps={thumb} />
+        <ARect x={187} width={13} height={44} rx={6.5} fill={SKIN} stroke={KNUCKLE} strokeWidth={1} animatedProps={index} />
+        <ARect x={200} width={12} height={38} rx={6} fill={SKIN} stroke={KNUCKLE} strokeWidth={1} animatedProps={middle} />
+      </G>
+
+      {/* Barmoqlar metall yonlarga tekkanda */}
+      <ACircle cx={142} cy={101} fill="none" stroke={color} strokeWidth={2.5} animatedProps={glow} />
+      <ACircle cx={188} cy={101} fill="none" stroke={color} strokeWidth={2.5} animatedProps={glow} />
     </>
   );
 }

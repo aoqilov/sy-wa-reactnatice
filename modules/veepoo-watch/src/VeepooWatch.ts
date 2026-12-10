@@ -18,6 +18,35 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
    * ~4 s dan keyin "event" {type: "disconnectAll", found, left: string[]} — hali ulangan qolganlar.
    */
   disconnectAll(): void;
+  /**
+   * Android: soat fonda ulanib turadi (foreground servis, foydalanuvchi uzmaguncha). Servis bildirishnomasi matnlari
+   * joriy tilda — kalitlar: channel, connected, reconnecting, bluetoothOff, disconnect; rutinalar uchun shablonlar
+   * (routineOne, routineMany, routineLine, routineNext, routineLast, routinePaused*), `every.*`, `name.*`, `metric.*`,
+   * `unit.*` va `openUrl` (bosilganda ochiladigan sahifa). Eski build'da va iOS'da yo'q.
+   */
+  setBackgroundTexts?(texts: Record<string, string>): void;
+  /**
+   * Android: rutinalar fonda — jadval saqlanadi va keyingi vaqtga budilnik qo'yiladi; vaqti kelganda Headless JS vazifasi
+   * "WatchRoutines" ishga tushadi (ilova yopiq bo'lsa ham). Servis bildirishnomasi rutinalarni ko'rsatadi.
+   * Eski build'da va iOS'da yo'q.
+   */
+  setRoutineSchedule?(
+    routines: { key: string; intervalMin: number; enabled: boolean; quietOn?: boolean; quietFrom?: number; quietTo?: number }[],
+  ): void;
+  /**
+   * Android: oxirgi rutina o'lchovi (servis bildirishnomasidagi "Oxirgi: ..." qatori). `value` — ko'rsatiladigan qiymat
+   * birliksiz ("72", "126/82"), birlikni native joriy tilda qo'shadi; `at` — ms. Eski build'da va iOS'da yo'q.
+   */
+  setRoutineLast?(key: string, value: string, at: number): void;
+  /**
+   * Android: rutinalar fonda o'z vaqtida ishlashi uchun sozlamalar. `exactAlarm` — aniq budilnik ruxsati (Android 14+ da
+   * odatda o'chiq), `batteryUnrestricted` — ilova batareya cheklovidan ozod.
+   */
+  getBackgroundStatus?(): { exactAlarm: boolean; batteryUnrestricted: boolean };
+  /** Android 12+: "Budilnik va eslatmalar" ruxsati oynasini ochadi. Ochilsa — true. */
+  openExactAlarmSettings?(): boolean;
+  /** Android: "Batareya cheklovini olib tashlash" tizim oynasi (bo'lmasa — umumiy ro'yxat). Ochilsa — true. */
+  requestIgnoreBatteryOptimizations?(): boolean;
 
   readBattery(): void;
   startHeart(): void;

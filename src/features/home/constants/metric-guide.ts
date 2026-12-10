@@ -83,7 +83,7 @@ const UZ: Record<MetricKey, MetricGuide> = {
     steps: [
       "Stulda o'tiring, qo'llaringizni stolga qo'ying va bo'shashtiring.",
       "Qo'l quruq va toza bo'lsin.",
-      "Soatni bilakka zich taqing. \"Boshlash\" ni bosib, boshqa qo'lingiz barmog'ini soatning metall qismiga (elektrodga) tegizing.",
+      "Soatni bilakka zich taqing. \"Boshlash\" ni bosib, soatli qo'lni ko'krak oldida gorizontal tuting va boshqa qo'lingizning bosh va ko'rsatkich barmog'i bilan soatning metall yonlarini (elektrodni) bosmasdan ushlang.",
       "Natija chiqquncha barmoqni ko'tarmang, qimirlamang va gaplashmang.",
     ],
     standard: {
@@ -251,7 +251,7 @@ const RU: Record<MetricKey, MetricGuide> = {
     steps: [
       "Сядьте на стул, положите руки на стол и расслабьтесь.",
       "Руки должны быть сухими и чистыми.",
-      "Плотно наденьте часы. Нажмите «Начать» и коснитесь пальцем другой руки металлической части часов (электрода).",
+      "Плотно наденьте часы. Нажмите «Начать», держите руку с часами горизонтально перед грудью и возьмите часы большим и указательным пальцами другой руки за металлические бока (электрод), не надавливая.",
       "Не убирайте палец, не двигайтесь и не разговаривайте до появления результата.",
     ],
     standard: {

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useT } from "@/shared/i18n/use-t";
 
-export type CusSelectOption = { label: string; value: string };
+/** `icon` (masalan avatar) va `description` (ikkinchi qator) ixtiyoriy: ham tanlangan qiymatda, ham ro'yxatda chiqadi. */
+export type CusSelectOption = { label: string; value: string; description?: string; icon?: ReactNode };
 
 type Props = {
   options: CusSelectOption[];
@@ -44,13 +45,15 @@ export function CusSelect({
         accessibilityRole="combobox"
         disabled={disabled}
         onPress={() => setOpen(true)}
-        className={`h-12 flex-row items-center justify-between rounded-xl border bg-surface px-3 ${
+        className={`min-h-12 flex-row items-center justify-between gap-2 rounded-xl border bg-surface px-3 py-1.5 ${
           error ? "border-danger" : open ? "border-primary" : "border-border"
         } ${disabled ? "opacity-50" : ""}`}
       >
-        <Text className={`text-base ${selected ? "text-foreground" : "text-subtle"}`}>
-          {selected ? selected.label : (placeholder ?? t("common.select"))}
-        </Text>
+        {selected ? (
+          <OptionContent option={selected} />
+        ) : (
+          <Text className="flex-1 text-base text-subtle">{placeholder ?? t("common.select")}</Text>
+        )}
         <Text className="text-muted">▾</Text>
       </Pressable>
 
@@ -89,15 +92,11 @@ export function CusSelect({
                       onChange(o.value);
                       setOpen(false);
                     }}
-                    className={`flex-row items-center justify-between px-4 py-3 ${
+                    className={`flex-row items-center justify-between gap-2 px-4 py-3 ${
                       active ? "bg-primary-soft" : "active:bg-surface-alt"
                     }`}
                   >
-                    <Text
-                      className={`text-base ${active ? "font-semibold text-primary" : "text-foreground"}`}
-                    >
-                      {o.label}
-                    </Text>
+                    <OptionContent option={o} active={active} />
                     {active ? <Text className="text-primary">✓</Text> : null}
                   </Pressable>
                 );
@@ -106,6 +105,27 @@ export function CusSelect({
           </View>
         </View>
       </Modal>
+    </View>
+  );
+}
+
+function OptionContent({ option, active = false }: { option: CusSelectOption; active?: boolean }) {
+  return (
+    <View className="flex-1 flex-row items-center gap-3">
+      {option.icon}
+      <View className="flex-1">
+        <Text
+          numberOfLines={1}
+          className={`text-base ${active ? "font-semibold text-primary" : "text-foreground"}`}
+        >
+          {option.label}
+        </Text>
+        {option.description ? (
+          <Text numberOfLines={1} className="text-xs text-muted">
+            {option.description}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }

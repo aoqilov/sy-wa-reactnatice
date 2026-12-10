@@ -8,14 +8,13 @@ const LABEL_KEY: Record<UiSize, TranslationKey> = {
   small: "size.small",
   medium: "size.medium",
   large: "size.large",
-  xlarge: "size.xlarge",
 };
 
 // "Aa" belgisi har bir variantda o'z kattaligida chiqadi. Bu qat'iy piksel (rem emas),
 // shuning uchun tanlangan o'lchamdan qat'i nazar variantlar bir-biridan farq qilib turadi.
-const SAMPLE_PX: Record<UiSize, number> = { small: 14, medium: 17, large: 21, xlarge: 25 };
+const SAMPLE_PX: Record<UiSize, number> = { small: 14, medium: 17, large: 21 };
 
-// Interfeys kattaligi: 4 xil variant, tanlansa butun ilova darhol shu o'lchamga o'tadi.
+// Interfeys kattaligi: 3 xil variant, tanlansa butun ilova darhol shu o'lchamga o'tadi.
 export function UiSizePicker() {
   const t = useT();
   const current = useUiSize();

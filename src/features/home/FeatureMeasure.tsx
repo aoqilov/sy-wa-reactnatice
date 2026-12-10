@@ -5,12 +5,15 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { CusButton, CusPageHeader, CusScrollView, CusText } from "@/components/ui";
 import { EcgLiveStrip } from "@/features/ecg";
+import { WatchRequiredCard } from "@/features/watch";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
+import { CONNECT_SUPPORTED, openWatchConnect } from "@/shared/watch/connect-prompt";
 import { useWatchConnection } from "@/shared/watch/watch-connection";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
 import type { Metric, MetricKey, MetricStatus } from "./api/get-metrics";
+import { BloodNormCard } from "./components/blood-norm-card";
 import { LowBatteryOverlay } from "./components/low-battery-overlay";
 import { MeasureCircle } from "./components/measure-circle";
 import { METRIC_COLORS } from "./constants/metric-colors";
@@ -19,6 +22,7 @@ import { useMetrics } from "./hooks/use-metrics";
 import { localizeLabel } from "./lib/labels";
 import type { StoredReading } from "./lib/readings";
 import { MetricGuideSheet } from "./modals/metric-guide-sheet";
+import { NotWornDialog } from "./modals/not-worn-dialog";
 import { PositionCheckSheet } from "./modals/position-check-sheet";
 
 const STATUS_TONE: Record<MetricStatus, "success" | "warning" | "danger"> = {
@@ -37,7 +41,7 @@ const LOW_BATTERY_METRICS: readonly MetricKey[] = ["pressurePump", "ecg", "bodyC
 const MIN_BATTERY = 25;
 // Natija qo'l holatiga kuchli bog'liq o'lchovlar: "Boshlash" bosilganda avval holat videosi va "Siz shu holatdamisiz?"
 // so'raladi, o'lchov faqat "Ha" dan keyin boshlanadi.
-const POSITION_CHECK_METRICS: readonly MetricKey[] = ["pressurePump"];
+const POSITION_CHECK_METRICS: readonly MetricKey[] = ["pressurePump", "ecg"];
 
 const startOfToday = () => {
   const d = new Date();
@@ -83,16 +87,20 @@ function MetricPage({ metricKey }: { metricKey: string }) {
 }
 
 function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: MetricKey }) {
-  const { readings, current, measuring, progress, display, hint, error, start, cancel } = useMeasurement(
+  const { readings, current, measuring, progress, display, hint, error, notWorn, dismissError, start, cancel } = useMeasurement(
     metrics,
     metricKey,
   );
   const t = useT();
   const primary = useThemeColor("primary", "#1E6FEB");
   const tabBarSpace = useTabBarSpace();
-  const { battery } = useWatchConnection();
-  // Batareya hali o'qilmagan bo'lsa (null) bloklamaymiz: ulangan zahoti sahifa bekorga yopilmasin.
-  const lowBattery = LOW_BATTERY_METRICS.includes(metricKey) && battery !== null && battery < MIN_BATTERY;
+  const { battery, status } = useWatchConnection();
+  // Soat ulanmagan: "Boshlash" o'lchash o'rniga "Soatni ulang" oynasini ochadi (tepada karta ham turadi).
+  const needWatch = CONNECT_SUPPORTED && status !== "ready";
+  // Batareya hali o'qilmagan bo'lsa (null) bloklamaymiz: ulangan zahoti sahifa bekorga yopilmasin. Uzilgan soatning
+  // eski qiymati bo'yicha ham bloklamaymiz.
+  const lowBattery =
+    !needWatch && LOW_BATTERY_METRICS.includes(metricKey) && battery !== null && battery < MIN_BATTERY;
   const [guideOpen, setGuideOpen] = useState(false);
   const [positionOpen, setPositionOpen] = useState(false);
   const needsPositionCheck = POSITION_CHECK_METRICS.includes(metricKey);
@@ -122,10 +130,15 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
         {/* O'lchov nomi va me'yori: doira tepasida, katta (asosiy foydalanuvchilar 45+) */}
         <View className="items-center gap-1 px-6 pt-1">
           <CusText className="text-center text-2xl font-bold">{current.title}</CusText>
-          <CusText tone="muted" className="text-center">
-            {t("measure.page.norm", { v: current.normalRange })}
-          </CusText>
+          {/* Qon tahlilida beshta ko'rsatkich: me'yorlari doira ostidagi kartada, har biri alohida qatorda */}
+          {metricKey === "blood" ? null : (
+            <CusText tone="muted" className="text-center">
+              {t("measure.page.norm", { v: current.normalRange })}
+            </CusText>
+          )}
         </View>
+
+        <WatchRequiredCard description="watch.needed.measure" className="mx-4 mt-4" />
 
         <View className="items-center gap-4 pb-6 pt-5">
           <MeasureCircle
@@ -133,7 +146,15 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
             measuring={measuring}
             progress={progress}
             display={display}
-            onStart={lowBattery ? () => {} : needsPositionCheck ? () => setPositionOpen(true) : start}
+            onStart={
+              needWatch
+                ? openWatchConnect
+                : lowBattery
+                  ? () => {}
+                  : needsPositionCheck
+                    ? () => setPositionOpen(true)
+                    : start
+            }
             onCancel={cancel}
           />
 
@@ -147,13 +168,15 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
             </CusText>
           ) : null}
 
-          {/* Soat o'lchovni yakunlay olmasa (taqilmagan, band, aloqa uzilgan ...) sababi shu yerda */}
+          {/* Soat o'lchovni yakunlay olmasa (band, aloqa uzilgan ...) sababi shu yerda. Taqilmagan — alohida oynada. */}
           {error ? (
             <CusText variant="caption" tone="danger" className="px-6 text-center">
               {error}
             </CusText>
           ) : null}
         </View>
+
+        {metricKey === "blood" ? <BloodNormCard rows={current.blood} /> : null}
 
         <TodayList metric={current} today={today} />
 
@@ -170,6 +193,8 @@ function MetricMeasure({ metrics, metricKey }: { metrics: Metric[]; metricKey: M
       {lowBattery ? <LowBatteryOverlay battery={battery} min={MIN_BATTERY} /> : null}
 
       <MetricGuideSheet metric={current} visible={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      <NotWornDialog visible={notWorn} onClose={dismissError} />
 
       {needsPositionCheck ? (
         <PositionCheckSheet

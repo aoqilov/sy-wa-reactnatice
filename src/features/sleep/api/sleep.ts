@@ -1,4 +1,5 @@
 import { getJSON, setJSON } from "@/shared/storage/storage";
+import { watchDemo } from "@/shared/watch/demo";
 import { isMeasuring } from "@/shared/watch/measure";
 import { getWatchConnection } from "@/shared/watch/watch-connection";
 import { loadWatchHistory } from "@/shared/watch/watch-history";
@@ -72,7 +73,11 @@ const SYNCED_AT_KEY = "sleep.syncedAt";
 const KEEP_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IDLE_MS = 10_000;
-const MAX_MS = 60_000;
+/**
+ * Umumiy chegara. iOS uyquni soatdagi hamma ma'lumot SDK bazasiga o'qilgandan keyin beradi (2 daqiqagacha); shu vaqt
+ * ichida har 4 s da `{syncing: true}` keladi (jimlik taymeri yangilanadi). Android odatda bir necha soniyada tugatadi.
+ */
+const MAX_MS = 130_000;
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -81,9 +86,9 @@ export const dateKey = (ms: number) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-/** Dev rejimi va soat moduli yo'q (Expo Go): UI ustida ishlash uchun namuna kechalar ko'rsatiladi. */
+/** Soatsiz dev (web yoki Expo Go): UI ustida ishlash uchun namuna kechalar ko'rsatiladi (shared/watch/demo.ts). */
 export function sleepDemo(): boolean {
-  return __DEV__ && !watchModule;
+  return watchDemo();
 }
 
 /** O'rnatilgan APK uyquni o'qiy oladimi (eski build'da yo'q). Expo Go'da (dev) namuna rejimi. */

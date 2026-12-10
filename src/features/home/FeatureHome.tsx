@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { CusScrollView, CusText } from "@/components/ui";
+import { WatchRequiredOverlay } from "@/features/watch";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 import { useT } from "@/shared/i18n/use-t";
 
@@ -71,6 +72,9 @@ function HomeContent({ metrics }: { metrics: Metric[] }) {
           }}
         />
       </CusScrollView>
+
+      {/* Soat ulanmagan bo'lsa sahifa ustida xira fon va "Soat ulanmagan" (header va tab bar ochiq qoladi) */}
+      <WatchRequiredOverlay description="watch.needed.home" />
 
       <MetricInfoSheet metric={infoMetric} visible={infoOpen} onClose={() => setInfoOpen(false)} />
     </View>

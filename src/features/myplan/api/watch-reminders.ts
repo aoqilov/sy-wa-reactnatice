@@ -4,6 +4,7 @@ import { logWatch } from "@/shared/watch/watch-log";
 import { runWatchTask } from "@/shared/watch/watch-queue";
 
 import watchModule, { type WatchEvent } from "../../../../modules/veepoo-watch";
+import { demoWatchReminders, myplanDemo } from "./myplan-demo";
 
 // Soatning o'zida saqlangan eslatmalar (WatchController.kt, "Soatdagi eslatmalar"):
 //  - salomatlik eslatmalari: harakatsizlik ("Get up and move"), suv, ko'zga dam, sport, dori, o'qish, tashqariga
@@ -153,6 +154,7 @@ const readHeart = () =>
 
 /** Uchala guruhni ketma-ket o'qiydi. */
 export async function readWatchReminders(): Promise<Result<WatchReminders>> {
+  if (myplanDemo()) return demoWatchReminders.read();
   const pre = precheck();
   if (pre) return { ok: false, reason: pre };
   const value = await runWatchTask("reminders", async () => {
@@ -185,48 +187,55 @@ async function write<T>(task: () => Promise<T | null>): Promise<Result<T>> {
   return done.v === null ? { ok: false, reason: "failed" } : { ok: true, value: done.v };
 }
 
+// Soatsiz dev (web, Expo Go): o'zgarish namunaga yoziladi (myplan-demo.ts).
 export const saveHealthRemind = (r: HealthRemind) =>
-  write(() =>
-    listen<HealthRemind | null>(
-      ["healthRemind"],
-      SET_MS,
-      () => watchModule?.setHealthRemind(r.type, r.on, r.start, r.end, r.interval),
-      (e, finish) => {
-        if (e.op === "set") finish(healthOf(e.item) ?? r);
-        else if (e.op === "setFailed" || e.op === "unsupported") finish(null);
-      },
-      () => null,
-    ),
-  );
+  myplanDemo()
+    ? demoWatchReminders.saveHealth(r)
+    : write(() =>
+        listen<HealthRemind | null>(
+          ["healthRemind"],
+          SET_MS,
+          () => watchModule?.setHealthRemind(r.type, r.on, r.start, r.end, r.interval),
+          (e, finish) => {
+            if (e.op === "set") finish(healthOf(e.item) ?? r);
+            else if (e.op === "setFailed" || e.op === "unsupported") finish(null);
+          },
+          () => null,
+        ),
+      );
 
 export const saveLongSeat = (r: LongSeat) =>
-  write(() =>
-    listen<LongSeat | null>(
-      ["longSeat"],
-      SET_MS,
-      () => watchModule?.setLongSeat(r.on, r.start, r.end, r.threshold),
-      (e, finish) => {
-        const s = String(e.status);
-        finish(
-          s.endsWith("SUCCESS")
-            ? { on: onAfter(s, r.on), start: num(e.start, r.start), end: num(e.end, r.end), threshold: num(e.threshold, r.threshold) }
-            : null,
-        );
-      },
-      () => null,
-    ),
-  );
+  myplanDemo()
+    ? demoWatchReminders.saveLongSeat(r)
+    : write(() =>
+        listen<LongSeat | null>(
+          ["longSeat"],
+          SET_MS,
+          () => watchModule?.setLongSeat(r.on, r.start, r.end, r.threshold),
+          (e, finish) => {
+            const s = String(e.status);
+            finish(
+              s.endsWith("SUCCESS")
+                ? { on: onAfter(s, r.on), start: num(e.start, r.start), end: num(e.end, r.end), threshold: num(e.threshold, r.threshold) }
+                : null,
+            );
+          },
+          () => null,
+        ),
+      );
 
 export const saveHeartWarning = (r: HeartWarning) =>
-  write(() =>
-    listen<HeartWarning | null>(
-      ["heartWarning"],
-      SET_MS,
-      () => watchModule?.setHeartWarning(r.on, r.high, r.low),
-      (e, finish) => {
-        const s = String(e.status);
-        finish(s.endsWith("SUCCESS") ? { on: onAfter(s, r.on), high: num(e.high, r.high), low: num(e.low, r.low) } : null);
-      },
-      () => null,
-    ),
-  );
+  myplanDemo()
+    ? demoWatchReminders.saveHeart(r)
+    : write(() =>
+        listen<HeartWarning | null>(
+          ["heartWarning"],
+          SET_MS,
+          () => watchModule?.setHeartWarning(r.on, r.high, r.low),
+          (e, finish) => {
+            const s = String(e.status);
+            finish(s.endsWith("SUCCESS") ? { on: onAfter(s, r.on), high: num(e.high, r.high), low: num(e.low, r.low) } : null);
+          },
+          () => null,
+        ),
+      );

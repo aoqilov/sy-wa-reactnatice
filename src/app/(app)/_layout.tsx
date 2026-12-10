@@ -3,14 +3,17 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useWatchPersonSync } from "@/features/activity";
+import { useRoutineNoticeTexts } from "@/features/myplan/hooks/use-routine-notice-texts";
 import { startRoutineRunner } from "@/features/myplan/lib/routine-runner";
+import { useWatchBackgroundTexts } from "@/shared/watch/use-background-texts";
 import { AppHeader } from "@/widgets/app-header/AppHeader";
 import { AppTabs } from "@/widgets/app-tabs/AppTabs";
 import { InAppNotice } from "@/widgets/in-app-notice/InAppNotice";
 import { WatchGate } from "@/widgets/watch-gate/WatchGate";
 
 // Asosiy ilova (header + tab bar). Faqat profil to'ldirilgandan keyin ochiladi — root layout himoyalaydi.
-// Soat ulanmaguncha hammasini WatchGate (to'liq ekranli "Soatni ulang") to'sib turadi.
+// Soatsiz ham ishlaydi (2026-12-09): ro'yxatdan o'tgach Bosh sahifa ochiladi. "Soatni ulang" (WatchGate) faqat
+// so'ralganda ochiladi: header'dagi "Soat ulanmagan" yoki bo'limlardagi "Soatni ulash" tugmasi.
 export default function AppLayout() {
   const insets = useSafeAreaInsets();
 
@@ -18,6 +21,10 @@ export default function AppLayout() {
   useEffect(() => startRoutineRunner(), []);
   // Bo'y, vazn, yosh, jins va qadam/uyqu maqsadi soatga: ulanganda va o'zgarganda (soat kkal/masofani shundan hisoblaydi).
   useWatchPersonSync();
+  // Android: soat fonda ulanib turadi; servis bildirishnomasi joriy tilda.
+  useWatchBackgroundTexts();
+  // Android: servis bildirishnomasida rutinalar ("Soat har 5 daqiqada puls o'lchaydi") joriy tilda.
+  useRoutineNoticeTexts();
 
   return (
     <View className="flex-1 bg-background">
@@ -31,7 +38,7 @@ export default function AppLayout() {
         style={{ height: insets.bottom }}
       />
 
-      {/* Hamma narsa (header, tab bar, pastki chiziq) ustida turadi */}
+      {/* Ochilganda hamma narsa (header, tab bar, pastki chiziq) ustida turadi */}
       <WatchGate />
 
       {/* Ilova ichidagi bildirishnoma (oila takliflari): hammasidan ustun */}

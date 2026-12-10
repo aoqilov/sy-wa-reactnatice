@@ -6,15 +6,11 @@ import { CusText } from "@/components/ui";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 
-import {
-  dateKey,
-  qualityOf,
-  type SleepNight,
-  type SleepStage,
-} from "../api/sleep";
+import { dateKey, qualityOf, type SleepNight } from "../api/sleep";
 import { SLEEP_COLOR, STAGE_COLORS, withAlpha } from "../lib/colors";
 import { clock, formatDuration } from "../lib/format";
 import { SleepHowSheet } from "../modals/sleep-how-sheet";
+import { StageBars } from "./stage-bars";
 
 type Props = {
   night: SleepNight | null;
@@ -26,20 +22,17 @@ type Props = {
   onPress: () => void;
 };
 
-const STAGES: SleepStage[] = ["deep", "light", "rem", "awake"];
 const QUALITY_TONE = {
   good: "success",
   fair: "warning",
   poor: "danger",
 } as const;
-/** Qadamlar slaydi bilan taxminan bir xil balandlik (halqa 120 + padding). Slayder qatori baribir eng balandiga tenglashadi. */
+/** Yolg'iz turganda eng kam balandlik. Qadamlar bilan birga bo'lsa slayder qatori eng balandiga tenglashadi. */
 const MIN_HEIGHT = 152;
 
-const hm = (min: number) =>
-  `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
-
-// Home slayderidagi "Uyqu": oxirgi kechaning davomiyligi, yotish → turish vaqti, sifat, bosqichlar chizig'i va har
-// bosqich daqiqasi. "?" — soat uyquni qanday hisoblashi. Ichki sahifa yo'q: bosilsa uyqu tarixi ochiladi.
+// Home slayderidagi "Uyqu" (ixcham, "Bugungi faollik" bilan bir balandlikda): tepada oxirgi kechaning davomiyligi va
+// yotish → turish vaqti, ostida to'rtta bosqich va uyqu samaradorligi (StageBars, /history/sleep bilan bir xil).
+// "?" — soat uyquni qanday hisoblashi. Ichki sahifa yo'q: bosilsa uyqu tarixi ochiladi.
 export function SleepSlide({
   night,
   goalMin,
@@ -57,18 +50,6 @@ export function SleepSlide({
     night && night.key >= dateKey(now - 24 * 60 * 60 * 1000) ? night : null;
   const quality = recent ? qualityOf(recent, goalMin) : null;
 
-  const minutes = (s: SleepStage) =>
-    !recent
-      ? 0
-      : s === "deep"
-        ? recent.deepMin
-        : s === "light"
-          ? recent.lightMin
-          : s === "rem"
-            ? recent.remMin
-            : recent.awakeMin;
-  const total = STAGES.reduce((sum, s) => sum + minutes(s), 0);
-
   // "?" tugmasi va oyna slayd tugmasidan tashqarida (ustida, absolute): web'da <button> ichida <button> bo'lishi
   // mumkin emas. Sarlavha qatorida uning o'rni bo'sh qoldiriladi.
   return (
@@ -77,7 +58,7 @@ export function SleepSlide({
         accessibilityRole="button"
         accessibilityLabel={t("sleep.title")}
         onPress={onPress}
-        className="grow gap-2 rounded-2xl border border-border bg-surface p-4 active:bg-surface-alt"
+        className="grow gap-3 rounded-2xl border border-border bg-surface p-4 active:bg-surface-alt"
       >
         <View className="flex-row items-center gap-2">
           <Octicons name="moon" size={20} color={SLEEP_COLOR} />
@@ -99,58 +80,32 @@ export function SleepSlide({
 
         {recent ? (
           <>
-            <View>
-              <CusText
-                className="text-3xl font-bold"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{ flexShrink: 1 }}
-              >
-                {formatDuration(recent.totalMin, t)}
-              </CusText>
-              <CusText className="text-lg" tone="muted" numberOfLines={1}>
-                {`${clock(recent.down)} → ${clock(recent.up)}`}
-              </CusText>
+            <View className="flex-row items-end gap-3">
+              <View className="flex-1">
+                <CusText
+                  className="text-2xl font-bold"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{ flexShrink: 1 }}
+                >
+                  {formatDuration(recent.totalMin, t)}
+                </CusText>
+                <CusText variant="caption" tone="muted" numberOfLines={1}>
+                  {t("sleep.slide.duration")}
+                </CusText>
+              </View>
+              <View className="flex-row items-center gap-1.5 pb-0.5">
+                <CusText className="font-semibold" style={{ color: STAGE_COLORS.light }}>
+                  {clock(recent.down)}
+                </CusText>
+                <Octicons name="arrow-right" size={12} color={muted} />
+                <CusText className="font-semibold" style={{ color: STAGE_COLORS.light }}>
+                  {clock(recent.up)}
+                </CusText>
+              </View>
             </View>
 
-            {/* Bosqichlar ulushi bitta chiziqda */}
-            <View
-              className="h-3 flex-row overflow-hidden rounded-full"
-              style={{ backgroundColor: withAlpha(SLEEP_COLOR, 0.15) }}
-            >
-              {total > 0
-                ? STAGES.map((s) =>
-                    minutes(s) > 0 ? (
-                      <View
-                        key={s}
-                        style={{
-                          flex: minutes(s),
-                          backgroundColor: STAGE_COLORS[s],
-                        }}
-                      />
-                    ) : null,
-                  )
-                : null}
-            </View>
-
-            <View className="flex-row flex-wrap" style={{ rowGap: 6 }}>
-              {STAGES.map((s) => (
-                <View key={s} className="w-1/2 flex-row items-center gap-2">
-                  <View
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: STAGE_COLORS[s] }}
-                  />
-                  <CusText
-                    tone="muted"
-                    numberOfLines={1}
-                    style={{ flexShrink: 1 }}
-                  >
-                    {t(`sleep.stage.${s}`)}
-                  </CusText>
-                  <CusText className="font-bold">{hm(minutes(s))}</CusText>
-                </View>
-              ))}
-            </View>
+            <StageBars night={recent} />
           </>
         ) : (
           <View className="flex-1 justify-center">

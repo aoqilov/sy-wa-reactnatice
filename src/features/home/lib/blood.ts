@@ -24,7 +24,10 @@ export type BloodRow = {
 type Grade = { status: MetricStatus; label: TranslationKey };
 const OK: Grade = { status: "normal", label: "grade.normal" };
 
-type Def = { key: BloodPartKey; unit: string; decimals: number; normal: string; grade: (v: number) => Grade };
+/** Me'yor: shundan past, shundan yuqori yoki oraliq (ko'rsatish uchun matn ko'rinishida: "5.2", "1.0"). */
+type Norm = { below: string } | { above: string } | { from: string; to: string };
+
+type Def = { key: BloodPartKey; unit: string; decimals: number; norm: Norm; grade: (v: number) => Grade };
 
 /** Tartib — soatning rasmiy ilovasidagi kabi. */
 const DEFS: Def[] = [
@@ -32,7 +35,7 @@ const DEFS: Def[] = [
     key: "uricAcid",
     unit: "µmol/l",
     decimals: 1,
-    normal: "150–420",
+    norm: { from: "150", to: "420" },
     grade: (v) =>
       v < 150 ? { status: "warning", label: "grade.low" } : v <= 420 ? OK : v <= 480 ? { status: "warning", label: "grade.slightlyHigh" } : { status: "danger", label: "grade.high" },
   },
@@ -40,33 +43,54 @@ const DEFS: Def[] = [
     key: "tcho",
     unit: "mmol/l",
     decimals: 2,
-    normal: "< 5.2",
+    norm: { below: "5.2" },
     grade: (v) => (v < 5.2 ? OK : v < 6.2 ? { status: "warning", label: "grade.borderline" } : { status: "danger", label: "grade.high" }),
   },
   {
     key: "tag",
     unit: "mmol/l",
     decimals: 2,
-    normal: "< 1.7",
+    norm: { below: "1.7" },
     grade: (v) => (v < 1.7 ? OK : v < 2.3 ? { status: "warning", label: "grade.borderline" } : { status: "danger", label: "grade.high" }),
   },
   {
     key: "hdl",
     unit: "mmol/l",
     decimals: 2,
-    normal: "> 1.0",
+    norm: { above: "1.0" },
     grade: (v) => (v >= 1.0 ? OK : { status: "warning", label: "grade.low" }),
   },
   {
     key: "ldl",
     unit: "mmol/l",
     decimals: 2,
-    normal: "< 3.4",
+    norm: { below: "3.4" },
     grade: (v) => (v < 3.4 ? OK : v < 4.1 ? { status: "warning", label: "grade.borderline" } : { status: "danger", label: "grade.high" }),
   },
 ];
 
 export const BLOOD_PART_COUNT = DEFS.length;
+
+/** Qisqa, belgi bilan (natija jadvali): "< 5.2", "> 1.0", "150–420". */
+function normSign(n: Norm): string {
+  if ("below" in n) return `< ${n.below}`;
+  if ("above" in n) return `> ${n.above}`;
+  return `${n.from}–${n.to}`;
+}
+
+/** So'z bilan, birligi bilan (o'lchov sahifasi): "5.2 mmol/l dan past". Belgilar (<, >) hammaga ham tushunarli emas. */
+function normWords(n: Norm, unit: string, t: Translate): string {
+  if ("below" in n) return t("blood.norm.below", { v: `${n.below} ${unit}` });
+  if ("above" in n) return t("blood.norm.above", { v: `${n.above} ${unit}` });
+  return t("blood.norm.range", { v: `${n.from}–${n.to} ${unit}` });
+}
+
+export type BloodNorm = { key: BloodPartKey; label: string; text: string };
+
+/** Beshta ko'rsatkichning me'yori so'z bilan (natija bo'lmasa ham). */
+export function bloodNorms(t: Translate): BloodNorm[] {
+  return DEFS.map((d) => ({ key: d.key, label: t(`blood.part.${d.key}`), text: normWords(d.norm, d.unit, t) }));
+}
 
 /** Bitta ko'rsatkich qiymati, natija kartasidagi aniqlikda ("256.5", "3.35"). */
 export function formatBlood(key: BloodPartKey, v: number): string {
@@ -84,7 +108,7 @@ export function bloodRows(parts: BloodParts, t: Translate): BloodRow[] {
       label: t(`blood.part.${d.key}`),
       value: v.toFixed(d.decimals),
       unit: d.unit,
-      normal: d.normal,
+      normal: normSign(d.norm),
       status: g.status,
       statusLabel: t(g.label),
     };

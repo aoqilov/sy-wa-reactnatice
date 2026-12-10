@@ -22,6 +22,15 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
+  <!-- Rutinalar fonda (RoutineScheduler.kt): belgilangan vaqtda budilnik, o'lchov paytida telefon uxlab qolmasin.
+       Aniq vaqt ruxsati Android 14+ da standart bo'yicha berilmaydi: unda budilnik bir necha daqiqa kechikishi mumkin. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <!-- Telefon qayta yoqilganda rutina budilnigi va fon ulanishi tiklanadi (WatchBootReceiver) -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- "Batareya cheklovini olib tashlash" tizim oynasi: busiz ba'zi telefonlar fon servisini o'ldiradi -->
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
   <!-- Qo'ng'iroqlarni soatga uzatish ("Soat" sahifasidagi kalit, CallBridge.kt):
        holat (RINGING/IDLE), raqam (Android 9+ da faqat qo'ng'iroqlar jurnali ruxsati bilan),
        kontakt nomi, soatdan rad etish / javob berish. Hammasi foydalanuvchi kalitni yoqqanda so'raladi. -->
@@ -31,6 +40,34 @@
   <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
 
   <application>
+    <!-- Soat bilan ulanishni fonda ushlab turadi: ilova keshdan o'chirilsa ham (WatchForegroundService.kt, plan 7.6) -->
+    <service
+      android:name="expo.modules.veepoowatch.WatchForegroundService"
+      android:enabled="true"
+      android:exported="false"
+      android:foregroundServiceType="connectedDevice" />
+
+    <!-- Rutinalar fonda: budilnik qabul qiluvchisi va o'lchovni bajaradigan Headless JS servisi -->
+    <receiver
+      android:name="expo.modules.veepoowatch.RoutineAlarmReceiver"
+      android:enabled="true"
+      android:exported="false" />
+    <service
+      android:name="expo.modules.veepoowatch.WatchRoutineTaskService"
+      android:enabled="true"
+      android:exported="false" />
+    <!-- Qayta yoqilish, ilova yangilanishi, aniq budilnik ruxsati o'zgarishi: budilnik va fon ulanishi tiklanadi -->
+    <receiver
+      android:name="expo.modules.veepoowatch.WatchBootReceiver"
+      android:enabled="true"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
+
     <!-- Veepoo BLE kutubxonasining ichki servisi (SDK demo manifestidagi kabi) -->
     <service
       android:name="com.inuker.bluetooth.library.BluetoothService"

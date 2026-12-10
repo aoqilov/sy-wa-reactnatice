@@ -200,7 +200,7 @@ export function reconnectWatch() {
   }, 2000);
 }
 
-/** Soatni Bluetooth'dan uzadi. Natijada "disconnected" hodisasi keladi va ilovani "Soatni ulang" ekrani to'sadi. */
+/** Soatni Bluetooth'dan uzadi. Natijada "disconnected" hodisasi keladi: ilova soatsiz rejimda ishlayveradi. */
 export function disconnectWatch() {
   try {
     watchModule?.disconnect();
@@ -369,6 +369,14 @@ function subscribe(listener: () => void) {
 
 function getSnapshot() {
   return state;
+}
+
+/**
+ * Native hodisalarni tinglashni boshlaydi va joriy ulanish holatini oladi. Odatda birinchi `useWatchConnection` qiladi;
+ * ekransiz ishlaydigan kod (fondagi rutina vazifasi) uni o'zi chaqiradi.
+ */
+export function startWatchConnection() {
+  ensureStarted();
 }
 
 /** Hook'siz o'qish (masalan, EKG yozuvini saqlash paytida qurilma ma'lumoti uchun). */

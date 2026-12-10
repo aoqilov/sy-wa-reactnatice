@@ -1,6 +1,7 @@
 import type { Profile } from "@/features/profile/api/profile-storage";
 import { calcAge } from "@/features/profile/lib/profile-utils";
 import { getJSON, setJSON } from "@/shared/storage/storage";
+import { watchDemo } from "@/shared/watch/demo";
 import { isMeasuring } from "@/shared/watch/measure";
 import { getWatchConnection } from "@/shared/watch/watch-connection";
 import { watchTaskRunning } from "@/shared/watch/watch-queue";
@@ -33,9 +34,9 @@ const READ_TIMEOUT_MS = 6_000;
 const pad = (n: number) => String(n).padStart(2, "0");
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-/** Dev rejimi va soat moduli yo'q (Expo Go): UI ustida ishlash uchun namuna qiymatlar ko'rsatiladi. */
+/** Soatsiz dev (web yoki Expo Go): UI ustida ishlash uchun namuna qiymatlar ko'rsatiladi (shared/watch/demo.ts). */
 export function activityDemo(): boolean {
-  return __DEV__ && !watchModule;
+  return watchDemo();
 }
 
 /** O'rnatilgan APK faollik funksiyalarini biladimi (eski build'da yo'q). Expo Go'da (dev) namuna rejimi. */

@@ -281,13 +281,91 @@ Nima nimaga bog'liq:
 | `plan` bildirishnomasi (o'lchovdan oldin) | **BLE ulanish tirik bo'lishi shart** | Android: foreground servis. iOS: OS jadvallangan lokal bildirishnoma + ANCS (7.3) |
 | `alert` (natijaga bog'liq) | Natijani olish uchun ulanish kerak | Android: servis. iOS: ilova yopiq paytda ishlamaydi |
 
-Android servis dizayni:
-- `WatchForegroundService` (`foregroundServiceType="connectedDevice"`): SDK ulanishini (`BluetoothService`) tirik ushlab turadi, ulanish uzilsa eksponentsial kechikish bilan qayta ulanadi (4.3).
-- Servis ichida `plan` jadvali: har bir yoqiq o'lchov uchun keyingi o'lchash vaqti (7.5) − `leadMin`; vaqti kelganda `notify(plan)`. Aniq vaqt uchun `AlarmManager` (exact alarm) ruxsatlari Play siyosati bilan cheklangan **[?]**, shuning uchun avval `Handler`/inexact variantni sinaymiz: bir necha soniya xato `leadMin = 2 daqiqa` bilan muhim emas.
-- Servis foydalanuvchi ilovani ochib "soatga ulanish"ni bosganda boshlanadi (Android 12+ da fondan foreground servis ishga tushirish cheklangan [?]). Qurilma qayta yoqilganda qayta ishga tushirish uchun `RECEIVE_BOOT_COMPLETED` va Android 14/15 qoidalari tekshiriladi **[?]**.
-- Ishlab chiqaruvchilar (Xiaomi, Huawei, Samsung ...) fon servislarini o'ldiradi. Ilovada "Fon rejimini sozlash" ko'rsatmasi: batareya optimallashtirishidan chiqarish (tizim sozlamalariga yo'naltirish; `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` Play'da cheklangan, shuning uchun to'g'ridan-to'g'ri so'ramaymiz) va avto-ishga tushirish ruxsati.
-- Servis o'ldirilsa: soat o'lchashda davom etadi, faqat `plan` bildirishnomalari to'xtaydi. Ilova qayta ochilganda sinxronlanadi va telefonga `status` (aloqa) chiqadi.
-- Play Console: foreground servis `connectedDevice` turini asoslash (soat bilan doimiy BLE aloqa) va ruxsat deklaratsiyasi.
+**Qaror (2026-11-30, foydalanuvchi): "AirPods kabi" — soat bir marta ulangach, foydalanuvchi o'zi uzmaguncha ulangan
+turadi, ilova keshdan o'chirilsa ham; rutinalar va ma'lumot almashish fonda ishlaydi.** Sabab: AirPods ulanishini OS
+(klassik Bluetooth profillari) ushlab turadi, soatnikini esa ilova jarayoni (Veepoo SDK, BLE GATT): jarayon o'lsa
+ulanish uziladi. Shuning uchun jarayonni foreground servis tirik ushlaydi. Bosqichlar (eski 2 va 5 — telefon qayta
+yoqilganda avto-start, ishlab chiqaruvchi fon rejimi ko'rsatmasi va Play Console hujjatlari — **hozir kerak emas**):
+
+1. **Ulanishni fonda ushlab turish (Android).**
+   - `WatchForegroundService` (`foregroundServiceType="connectedDevice"`): soat `ready` bo'lgach boshlanadi, ulanish
+     egasi — servis (ilova/JS emas); ilova keshdan o'chirilsa ham jarayon tirik.
+   - Doimiy bildirishnoma "Soat ulangan" + "Uzish" tugmasi (foreground servis uchun majburiy).
+   - Native avto-qayta ulanish: uzilsa eksponentsial kechikish (5 s → 15 s → 1 daq → … 5 daq gacha), Bluetooth qayta
+     yoqilsa darhol.
+   - "Uzish" (bildirishnomadan yoki ilovadan) — foydalanuvchi uzgani saqlanadi: qayta ulanmaydi va servis to'xtaydi,
+     keyingi ulanish faqat foydalanuvchi "Ulash"ni bosganda.
+   - Mezon: ilova keshdan o'chirilgan, ekran o'chiq — soat ulangan qoladi; soat uzoqlashib qaytsa o'zi ulanadi.
+   - **[x] Yozildi (2026-11-30), soatda sinalmagan.** `WatchForegroundService.kt`; `WatchController` endi jarayon uchun
+     bitta (`WatchController.shared`), JS'ga hodisalar almashtiriladigan `sink` orqali (modul yo'q qilinsa ulanish
+     qoladi). Saqlangan soat `SharedPreferences` (`veepoo_watch` / `keep_alive_id`): `markReady` da yoziladi,
+     `disconnect()`/`disconnectAll()` da o'chadi (JS'dagi barcha `disconnect` chaqiruvlari foydalanuvchi amali:
+     "Uzish", "Bekor qilish", "Qaytadan urinish", "Hamma soatlarni uzish"). Qayta ulanish: kutilmagan uzilish va ulanish
+     xatosida 5 s → 15 s → 1 daq → 2 daq → 5 daq, bitta urinish 40 s dan oshsa tashlanadi; Bluetooth yoqilganda va
+     jarayon qayta yaratilganda darhol. Bildirishnoma matnlari JS'dan (`setBackgroundTexts`, uch tilda), JS yo'q bo'lsa
+     o'zbekcha standart.
+2. **Rutinalar fonda.** Fonda Android JS taymerlarini ishonchli ishlatmaydi (Headless JS vazifasi ishlab turgandagina).
+   - **[x] Yozildi (2026-11-30), soatda sinalmagan. Tanlov: vaqt — native, o'lchov — mavjud JS (Headless JS).** O'lchash
+     oqimlari (`measure.ts`, ~350 qator, soatda sinalgan) Kotlin'ga ko'chirilmadi: ikki nusxa va sinalmagan port xavfi.
+   - `RoutineScheduler.kt`: JS jadvalni yuboradi (`setRoutineSchedule`, `routines.ts` yuklanganda va o'zgarganda),
+     keyingi to'r chegarasiga (+5 s) `AlarmManager` budilnigi; `SCHEDULE_EXACT_ALARM` bo'lsa aniq, aks holda tizim
+     kechiktirishi mumkin (Android 14+ da ruxsat standart bo'yicha yo'q — so'ramaymiz). Controller yaratilganda qayta qo'yiladi.
+   - `RoutineAlarmReceiver`: keyingi budilnik; soat eslab qolingan bo'lsa (foydalanuvchi uzmagan) foreground servis va
+     `WatchRoutineTaskService` (HeadlessJsTaskService, "WatchRoutines", 15 daq chegara, ilova ochiq bo'lsa ham).
+   - JS: `index.js` (maxsus kirish nuqtasi, Expo Router oxirida) → `src/background-tasks.ts` → `runDueRoutines`:
+     soatni 45 s kutadi, vaqti kelgan rutinalarni birin-ketin o'lchaydi (yangisi faqat to'liq sig'sa, 14 daq ichida),
+     natija `appendReading` bilan Tarix'ga. Qaysi bo'lak o'lchangani saqlanadi (`myplan.routines.seen.v1`): ilova ochiq
+     paytdagi tick va fondagi vazifa bitta holatdan foydalanadi, bitta o'lchov ikki marta bo'lmaydi.
+   - **[x] Servis bildirishnomasida rutinalar (2026-12-07, foydalanuvchi qarori "A": jadvalni telefon yuritadi;
+     soatda sinalmagan).**
+     - Matn:
+       - bitta rutina: "Soat har 5 daqiqada puls o'lchaydi";
+       - bir nechta: "Soat 3 ta o'lchovni avtomatik o'lchaydi" va ochilganda har biri alohida qatorda;
+       - qo'shimcha qatorlar: "Keyingisi: 14:35 · Puls", "Oxirgi: Puls 72 zarb/daq · 14:30";
+       - soat uzilgan yoki Bluetooth o'chiq bo'lsa: "o'lchovlar to'xtab turibdi".
+     - Bildirishnoma bosilsa "Rejam" ochiladi (`openUrl`, expo-router deep link).
+     - Native: `RoutineNotice.kt` matnni yig'adi. Ma'lumot `RoutineScheduler` dan olinadi: `enabledRoutines`, `nextSlot`,
+       `saveLast`/`last`.
+     - Bildirishnoma qachon yangilanadi: jadval saqlanganda, har budilnikda, `setRoutineLast` da va holat yoki til
+       almashganda.
+     - Shablonlar, nomlar (ro'yxat va gap ichidagi shakl, rus tilida kelishikda) va birliklar uch tilda JS'dan keladi:
+       `features/myplan/hooks/use-routine-notice-texts.ts` → `setBackgroundTexts`. O'zbekcha standartlari
+       `WatchController.DEFAULT_TEXTS` da.
+     - Rejam oynasida ikki ogohlantirish (saqlashni to'smaydi):
+       - interval ≤ 10 daqiqa: batareya tezroq tugaydi;
+       - bir vaqtga to'g'ri kelgan rutinalarning eng uzun davomiyligi yig'indisi (`MEASURE_MAX_MS`) eng qisqa
+         intervaldan oshsa: ba'zi o'lchovlar o'tkazib yuboriladi (`routinesOverflow`).
+     - **Sinovda tekshiriladi:** Doze'da 5 daqiqalik budilnik kechikadimi. Kechiksa: `setAlarmClock` yoki o'lchovni
+       servis ichida boshlash.
+     - **[x] Yozildi (2026-12-09), telefonda sinalmagan:** telefon qayta yoqilgach o'zi davom etishi —
+       `WatchBootReceiver` (`BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, aniq budilnik ruxsati o'zgarishi): budilnik
+       qayta qo'yiladi, soat eslab qolingan bo'lsa fon servisi va qayta ulanish boshlanadi.
+     - **[x] Yozildi (2026-12-09):** Rejam → Rutinalar'da "Rutinalar o'z vaqtida ishlashi uchun" kartasi
+       (`BackgroundCheckCard`, `BackgroundReliability.kt`): aniq budilnik ruxsati (Android 14+ da odatda o'chiq — budilnik
+       taxminiy bo'ladi, fon servisi o'lgan bo'lsa undan qayta boshlab bo'lmaydi) va batareya cheklovidan ozod qilish
+       (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; Google Play bu ruxsatni faqat asosli ilovalarga beradi — soat bilan
+       doimiy ulanish asos sifatida Play Console'da yoziladi). Ikkalasi joyida bo'lsa karta ko'rinmaydi.
+   - Hali yo'q: o'lchovdan oldin soatga `plan` xabari.
+   - **iOS (2026-12-09, sinalmagan).** iOS ilovani belgilangan vaqtda uyg'otib kod ishlatishga ruxsat bermaydi
+     (AlarmManager, foreground servis va Headless JS muqobili yo'q), shuning uchun ikki yo'l:
+     - rutina vaqtida lokal bildirishnoma (`lib/routine-alerts.ts`): ilova yopiq bo'lsa ham aniq vaqtda chiqadi (ANCS
+       orqali soatda ham); bosilsa ilova ochiladi va routine-runner o'sha bo'lakni darhol o'lchaydi. Kunlik vaqtlar
+       ≤ 60 bo'lsa har kuni takrorlanadigan (DAILY), ko'p bo'lsa yaqin 60 tasi (DATE, ilova ochilganda yangilanadi);
+       iOS bitta ilovaga 64 tagacha beradi. Ilova ochiq bo'lsa ko'rsatilmaydi. Ruxsat birinchi rutinada so'raladi
+       (avval iOS'da bildirishnoma ruxsati umuman so'ralmasdi);
+     - "Soat o'zi o'lchaydi" kartasi (`WatchAutoMeasureCard`): soatning o'z avto-o'lchash kalitlari (puls, tungi SpO2,
+       harorat, shakar, qon tahlili; `readAutoSwitches` / `setAutoSwitch`, `readSpo2Night`). Soat ilova yopiq bo'lsa
+       ham o'lchaydi, natijalar Tarix sinxronida o'qiladi. Oraliqni soat o'zi belgilaydi (S105'da sozlanmaydi).
+3. **Fonda ma'lumot almashish.** Soat tarixi har 30–60 daqiqada fonda o'qiladi (soat xotirasi to'lib ketmasin);
+   qo'ng'iroqlarni soatga uzatish (`CallBridge`) servisga; uzoq uzilishda telefonga `status` bildirishnomasi.
+4. **iOS.** `bluetooth-central` fon rejimi bor; CoreBluetooth holatni tiklash (state restoration) qo'shiladi — Veepoo
+   iOS SDK qo'llashi tekshiriladi **[?]**. Foydalanuvchi ilovani surib yopsa iOS uni Bluetooth uchun qayta ishga
+   tushirmaydi (OS qoidasi): ilova ochilguncha uzilgan. Rutinalar iOS'da fonda o'lchay olmaydi — OS jadvallagan lokal
+   bildirishnoma + ANCS orqali soatga eslatma.
+
+Qolgan cheklovlar: "Majburan to'xtatish" (Force stop) hammasini to'xtatadi; ba'zi ishlab chiqaruvchilar (Xiaomi,
+Huawei, Samsung ...) batareya cheklovidan ozod qilingan servisni ham o'ldirishi mumkin — shunda ilova ochilganda qayta
+ulanadi; Google Play'ga chiqarishda foreground servis turini va batareya cheklovidan ozod qilishni asoslash talab qilinadi.
 
 ---
 
@@ -342,10 +420,10 @@ Soxta ma'lumotlarni almashtirish: `get-metrics.ts`, `use-watch-status.ts`, `send
 Oldindan bajarilgan (2026-11-09, foydalanuvchi talabi: soat ulanmasa Home "soatni ulang" deb turishi kerak, ulanish Bluetooth orqali):
 - [x] `src/shared/watch/watch-connection.ts`: ulanish holati (`unavailable` / `disconnected` / `connecting` / `ready`), soat nomi, batareya. Manba native modul hodisalari. JS qayta yuklansa native `getConnectionState()` dan tiklanadi.
 - [x] `use-watch-status.ts` endi haqiqiy holatni qaytaradi (soxta "Watch X1 82%" olib tashlandi). Header ulanmagan bo'lsa "Soat ulanmagan" ko'rsatadi, bosilsa `/watch` ochiladi.
-- [x] **Butun ilova soat ulanmaguncha to'siladi** (foydalanuvchi talabi): `widgets/watch-gate/WatchGate.tsx` `(app)/_layout.tsx` ning eng oxirgi bolasi sifatida header, tablar va hamma sahifa ustida to'liq ekranli `features/watch/WatchConnectScreen.tsx` ni ko'rsatadi. Asosiy ilova ostida mount bo'lib qoladi (holati yo'qolmaydi). Soat ulangach yo'qoladi, aloqa uzilsa qayta chiqadi.
+- [x] ~~**Butun ilova soat ulanmaguncha to'siladi**~~ — **2026-12-09 bekor qilindi** (foydalanuvchi qarori: soati yo'q odam ham qarindoshini kuzatadi). Endi ro'yxatdan o'tgach Bosh sahifa ochiladi; `WatchGate` faqat so'ralganda chiqadigan "Soatni ulang" oynasi (`shared/watch/connect-prompt.ts`: header'dagi "Soat ulanmagan" yoki `features/watch` `WatchRequiredCard` dagi "Soatni ulash"), X / "orqaga" bilan yopiladi, soat ulangach o'zi yopiladi. Soat ulanmagan bo'lsa Bosh sahifa va Rejam ustida yarim shaffof qora fon va o'rtada "Soat ulanmagan · Soatni ulash" (`WatchRequiredOverlay`; header va tab bar ochiq qoladi, Tarix va Profilga o'tish mumkin), o'lchash sahifasida karta (`WatchRequiredCard`). Soati hech qachon ulanmagan odamga Tarix birinchi qarindoshni ochadi. Eski tavsif: `widgets/watch-gate/WatchGate.tsx` `(app)/_layout.tsx` ning eng oxirgi bolasi sifatida header, tablar va hamma sahifa ustida to'liq ekranli `features/watch/WatchConnectScreen.tsx` ni ko'rsatadi. Asosiy ilova ostida mount bo'lib qoladi (holati yo'qolmaydi). Soat ulangach yo'qoladi, aloqa uzilsa qayta chiqadi.
 - [x] Ulanish ekrani: Bluetooth ruxsatini so'rash (`shared/watch/bluetooth-permissions.ts`, "boshqa so'ramaslik" bo'lsa sozlamalarga yo'naltiradi), skan (20 s dan keyin to'xtaydi), topilgan soatlar ro'yxati (signal bo'yicha), Bluetooth o'chiqligini aniqlash (native `isBluetoothOpened`), "oxirgi soatga ulanish" (`shared/watch/last-watch.ts`), ulanish paytida "soat ekranida tasdiqlang" va "Bekor qilish". Tarjimalar uch tilda.
-- [x] Faqat dev'da va soat moduli yo'q bo'lsa (Expo Go) to'siqni o'tkazib yuboradigan tugma bor (UI ustida ishlash uchun). Release'da va modul mavjud bo'lsa yo'q.
-- [ ] **Cheklov:** modul yo'q platformalarda (iOS, to'liq iOS moduli 6-bosqichda yoziladi) release ilova to'siqdan o'tolmaydi. iOS'ni do'konga chiqarishdan oldin iOS moduli bo'lishi shart.
+- [x] ~~Faqat dev'da va soat moduli yo'q bo'lsa (Expo Go) to'siqni o'tkazib yuboradigan tugma bor~~ (2026-12-09: olib tashlandi, to'siq yo'q).
+- [x] ~~**Cheklov:**~~ (2026-12-09: to'siq yo'q, ilova modulsiz ham ochiladi) modul yo'q platformalarda (iOS, to'liq iOS moduli 6-bosqichda yoziladi) release ilova to'siqdan o'tolmaydi. iOS'ni do'konga chiqarishdan oldin iOS moduli bo'lishi shart.
 - [x] **`/watch` — "Soat ma'lumotlari" sahifasi** (2026-11-09, foydalanuvchi talabi: header bosilganda soat haqida ma'lumot chiqsin): model (skan nomi, masalan S105), holat, batareya (foiz va 1-4 daraja), manzil (MAC), dastur/test versiyasi va qurilma raqami (`pwd` hodisasi), imkoniyatlar (`features`: bosim, puls, harorat, avto-o'lchash, matn yuborish, sport rejimi), soatdagi avto-o'lchash sozlamasi (`autoMeasure`). `shared/watch/watch-info.ts` hodisalardan yig'adi va oxirgi ma'lumotni qurilmaga saqlaydi (JS qayta yuklansa hodisalar qayta kelmaydi). "Yangilash" batareya va avto-o'lchashni qayta o'qiydi. Sinov va diagnostika (jurnal) pastda yig'ilgan holda.
 - [x] **`/watch` ochilmasligi tuzatildi** (2026-11-09): expo-router 58 da `href: null` tabni `hidden: true` qiladi va yashirin tab ochilishi bilan navigator bosh sahifaga qaytaradi (o'rnatilgan `bottom-tabs/types.d.ts`: "If the screen is focused, the navigator redirects to its initial visible screen"). Endi `watch` tabi faqat `tabBarButton: () => null` bilan yashiriladi; header `router.navigate("/watch")` ishlatadi.
 - [ ] Avto-qayta ulanish (ilova ochilganda saqlangan soatga o'zi ulanishi) hali yo'q; hozircha "oxirgi soatga ulanish" tugmasi.

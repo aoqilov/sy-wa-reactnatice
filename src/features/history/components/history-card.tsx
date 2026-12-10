@@ -61,7 +61,7 @@ export function HistoryCard({ summary: s, highlighted = false, onPress }: Props)
               </View>
               {s.min && s.max ? (
                 <CusText variant="caption" tone="muted">
-                  min {s.min} · maks {s.max}
+                  {t("stat.minMax", { min: s.min, max: s.max })}
                 </CusText>
               ) : null}
             </View>

@@ -3,9 +3,11 @@ import { useCallback, useRef, useState } from "react";
 
 import { useWatchConnection } from "@/shared/watch/watch-connection";
 
+import { myplanDemo } from "../api/myplan-demo";
 import {
   addReminder,
   deleteReminder,
+  editReminder,
   readReminders,
   type Reminder,
   type ReminderFailure,
@@ -38,6 +40,7 @@ export function useReminders() {
       return true;
     }
     if (r.reason === "unsupported") setSupported(false);
+    if (r.list) setList(r.list); // yarim bajarilgan tahrirlash: soatdagi haqiqiy holat
     setError(r.reason);
     return false;
   }, []);
@@ -46,7 +49,7 @@ export function useReminders() {
 
   useFocusEffect(
     useCallback(() => {
-      if (status !== "ready") return;
+      if (status !== "ready" && !myplanDemo()) return;
       const id = setTimeout(() => void read(), READ_DELAY_MS);
       return () => clearTimeout(id);
     }, [status, read]),
@@ -59,6 +62,8 @@ export function useReminders() {
     supported,
     read,
     add: (hour: number, minute: number, content: string) => exec(() => addReminder(hour, minute, content)),
+    edit: (old: Reminder, hour: number, minute: number, content: string) =>
+      exec(() => editReminder(old, hour, minute, content)),
     remove: (id: number) => exec(() => deleteReminder(id)),
     setOpen: (id: number, open: boolean) => exec(() => setReminderOpen(id, open)),
   };

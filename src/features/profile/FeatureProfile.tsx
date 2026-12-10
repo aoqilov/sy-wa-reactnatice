@@ -26,11 +26,10 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 // Profil sahifasi: tepada ism va avatar, pastda ochilib-yopiladigan bo'limlar:
-//  1. Shaxsiy ma'lumotlar (standart ochiq) — ism, familiya, tug'ilgan yil, yosh, jins
-//  2. Tana ko'rsatkichlari — bo'y, vazn, tana massasi indeksi
-//  3. Oila — yaqinlar bilan ma'lumot almashish (alohida sahifa: /profile/family)
-//  4. Sozlamalar — til, interfeys kattaligi, mavzu
-// Oxirida amallar: tahrirlash, chiqish.
+//  1. Shaxsiy ma'lumotlar (standart ochiq) — ism, familiya, tug'ilgan yil, yosh, jins, bo'y, vazn, tana massasi indeksi
+//  2. Oila — yaqinlar bilan ma'lumot almashish (alohida sahifa: /profile/family)
+//  3. Sozlamalar — til, interfeys kattaligi, mavzu
+// Oxirida amallar: tahrirlash (hamma maydon shu yerda o'zgaradi), chiqish.
 export function FeatureProfile() {
   const t = useT();
   const { profile, loading, clear } = useProfile();
@@ -73,9 +72,7 @@ export function FeatureProfile() {
           <InfoRow label={t("profile.age")} value={String(age)} />
           <CusDivider />
           <InfoRow label={t("form.gender")} value={gender} />
-        </CusAccordion>
-
-        <CusAccordion title={t("profile.section.body")} subtitle={`${height} · ${weight}`} icon="pulse">
+          <CusDivider />
           <InfoRow label={t("profile.height")} value={height} />
           <CusDivider />
           <InfoRow label={t("profile.weight")} value={weight} />

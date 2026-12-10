@@ -7,6 +7,7 @@ import { CusButton, CusCard, CusText } from "@/components/ui";
 import type { TranslationKey } from "@/shared/i18n/translations";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
+import { CONNECT_SUPPORTED, openWatchConnect } from "@/shared/watch/connect-prompt";
 import {
   disconnectWatch,
   reconnectWatch,
@@ -18,6 +19,7 @@ import { FEATURE_KEYS, isAutoMeasureSupported, type WatchFeatureKey } from "@/sh
 import { BatteryIndicator } from "@/widgets/app-header/battery-indicator";
 
 import { CallForwardCard } from "./components/call-forward-card";
+import { CallNotifyCard } from "./components/call-notify-card";
 import { WatchDevPanel } from "./WatchDevPanel";
 
 // Header bosilganda ochiladigan sahifa: ulangan soat haqida ma'lumot (model, batareya, versiya, imkoniyatlar,
@@ -74,7 +76,7 @@ export function FeatureWatch() {
     if (ready) refreshWatchInfo();
   }, [ready]);
 
-  // Uzilgach ilovani "Soatni ulang" ekrani to'sadi, shuning uchun tasodifiy bosishdan oldin tasdiq so'raymiz.
+  // Uzilgan soat o'zi qayta ulanmaydi (o'lchash va sinxron to'xtaydi), shuning uchun tasodifiy bosishdan oldin tasdiq so'raymiz.
   const confirmDisconnect = () => {
     Alert.alert(t("watchInfo.disconnect.title"), t("watchInfo.disconnect.message"), [
       { text: t("watchConnect.cancel"), style: "cancel" },
@@ -100,22 +102,28 @@ export function FeatureWatch() {
           {ready ? t("watchInfo.connected") : t("watch.notConnected")}
         </CusText>
         {battery !== null ? <BatteryIndicator level={battery} /> : null}
-        <View className="mt-1 flex-row gap-2">
-          <CusButton
-            title={t("watchInfo.refresh")}
-            variant="outline"
-            size="sm"
-            disabled={!ready}
-            onPress={refreshWatchInfo}
-          />
-          <CusButton
-            title={t("watchInfo.disconnect")}
-            variant="outline"
-            size="sm"
-            disabled={!ready}
-            onPress={confirmDisconnect}
-          />
-        </View>
+        {!ready && CONNECT_SUPPORTED ? (
+          <View className="mt-1">
+            <CusButton title={t("watch.connect")} size="sm" onPress={openWatchConnect} />
+          </View>
+        ) : (
+          <View className="mt-1 flex-row gap-2">
+            <CusButton
+              title={t("watchInfo.refresh")}
+              variant="outline"
+              size="sm"
+              disabled={!ready}
+              onPress={refreshWatchInfo}
+            />
+            <CusButton
+              title={t("watchInfo.disconnect")}
+              variant="outline"
+              size="sm"
+              disabled={!ready}
+              onPress={confirmDisconnect}
+            />
+          </View>
+        )}
       </CusCard>
 
       {/* Soatga siferblat qo'yish: do'kondan tanlash va o'rnatish (/watch/dials) */}
@@ -133,7 +141,10 @@ export function FeatureWatch() {
       </CusCard>
 
       {/* Telefon qo'ng'iroqlarini soatga uzatish (kalit) */}
+      {/* Qo'ng'iroqlar: Android — ilova uzatadi (CallForwardCard), iOS — soatdagi kalit (CallNotifyCard). Har biri
+          o'z platformasida chiqadi. */}
       <CallForwardCard connected={ready} />
+      <CallNotifyCard connected={ready} />
 
       {/* Versiya va imkoniyatlar soatdan ulanish paytida keladi: soat avval ulangan bo'lsa, qayta ulash kerak */}
       {ready && info.firmware === null ? (

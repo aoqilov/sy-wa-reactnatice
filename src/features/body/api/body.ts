@@ -1,5 +1,6 @@
 import { loadReadings } from "@/features/home/lib/readings";
 import { getJSON, setJSON } from "@/shared/storage/storage";
+import { watchDemo } from "@/shared/watch/demo";
 import { isMeasuring, parseBodyParts, type BodyParts } from "@/shared/watch/measure";
 import { getWatchConnection } from "@/shared/watch/watch-connection";
 import { logWatch } from "@/shared/watch/watch-log";
@@ -24,9 +25,9 @@ const MAX_WATCH = 200;
 const DUPLICATE_MS = 3 * 60 * 1000;
 const REPLY_MS = 15_000;
 
-/** Expo Go / soatsiz dev: namunaviy ma'lumot bilan dizaynni ko'rish uchun. */
+/** Soatsiz dev (web yoki Expo Go): namunaviy ma'lumot bilan dizaynni ko'rish uchun (shared/watch/demo.ts). */
 export function bodyDemo(): boolean {
-  return __DEV__ && !watchModule;
+  return watchDemo();
 }
 
 /** Soatdagi tarixni o'qish (yangi native build'da bor). */
@@ -85,16 +86,22 @@ function readFromWatch(): Promise<WatchEvent | null> {
   const watch = watchModule;
   if (!watch) return Promise.resolve(null);
   return new Promise((resolve) => {
+    const giveUp = () => {
+      sub.remove();
+      resolve(null);
+    };
     const sub = watch.addListener("event", (e: WatchEvent) => {
       if (e.type !== "bodyHistory") return;
       clearTimeout(timer);
+      // iOS: soat ma'lumoti hali SDK bazasiga o'qilmoqda (2 daqiqagacha) — javob emas, kutishda davom etamiz.
+      if (e.syncing === true) {
+        timer = setTimeout(giveUp, REPLY_MS);
+        return;
+      }
       sub.remove();
       resolve(e);
     });
-    const timer = setTimeout(() => {
-      sub.remove();
-      resolve(null);
-    }, REPLY_MS);
+    let timer = setTimeout(giveUp, REPLY_MS);
     try {
       watch.readBodyHistory();
     } catch {

@@ -2,25 +2,24 @@ import Octicons from "@expo/vector-icons/Octicons";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, View } from "react-native";
 
-import { CusBadge, CusCard, CusChip, CusPageHeader, CusScrollView, CusText } from "@/components/ui";
+import { CusBadge, CusCard, CusPageHeader, CusScrollView, CusText } from "@/components/ui";
 import { useActivityGoals } from "@/features/activity";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
-import { dateKey, qualityOf, type SleepNight, type SleepStage, vitalsDuring } from "./api/sleep";
+import { dateKey, qualityOf, type SleepNight, vitalsDuring } from "./api/sleep";
 import { Hypnogram } from "./components/hypnogram";
-import { SleepBars } from "./components/sleep-bars";
+import { StageBars } from "./components/stage-bars";
 import { useSleep } from "./hooks/use-sleep";
-import { SLEEP_COLOR, STAGE_COLORS } from "./lib/colors";
-import { clock, clockFromMinutes, formatDuration, shortDate } from "./lib/format";
+import { SLEEP_COLOR } from "./lib/colors";
+import { clock, formatDuration, shortDate } from "./lib/format";
 
 const QUALITY_TONE = { good: "success", fair: "warning", poor: "danger" } as const;
-const RANGES = [7, 30] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Uyqu sahifasi (/history/sleep): tanlangan kecha (davomiylik, vaqt, gipnogramma, bosqichlar, aniq uyqu ballari,
-// uyqudagi puls va SpO2), pastda 7/30 kunlik grafik va o'rtachalar. Ma'lumot soatdan (useSleep), telefonda saqlanadi.
+// Uyqu sahifasi (/history/sleep): tanlangan kecha (davomiylik, vaqt, gipnogramma, bosqichlar va samaradorlik,
+// uyqudagi puls va SpO2). Kechalar strelkalar bilan almashtiriladi. Ma'lumot soatdan (useSleep), telefonda saqlanadi.
 export function FeatureSleep() {
   const t = useT();
   const primary = useThemeColor("primary", "#1E6FEB");
@@ -28,7 +27,6 @@ export function FeatureSleep() {
   const { nights, syncing, error, ready, available, demo, refresh, syncedAt } = useSleep();
   const { goals } = useActivityGoals();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [range, setRange] = useState<(typeof RANGES)[number]>(7);
 
   const list = useMemo(() => nights ?? [], [nights]);
   const night = list.find((n) => n.key === selectedKey) ?? list[0] ?? null;
@@ -81,9 +79,8 @@ export function FeatureSleep() {
               <CusCard className="gap-3">
                 <CusText variant="heading">{t("sleep.stages")}</CusText>
                 <Hypnogram night={night} />
-                <StageRows night={night} />
+                <StageBars night={night} />
               </CusCard>
-              {night.scores ? <ScoresCard night={night} /> : null}
               <VitalsCard night={night} />
             </>
           ) : (
@@ -97,25 +94,6 @@ export function FeatureSleep() {
               </CusText>
             </CusCard>
           )}
-
-          <CusCard className="gap-3">
-            <View className="flex-row items-center justify-between">
-              <CusText variant="heading">{t("sleep.history")}</CusText>
-              <View className="flex-row gap-2">
-                {RANGES.map((r) => (
-                  <CusChip key={r} label={t("sleep.days", { n: r })} selected={range === r} onPress={() => setRange(r)} />
-                ))}
-              </View>
-            </View>
-            <SleepBars
-              nights={list}
-              days={range}
-              goalMin={goals.sleepMin}
-              selectedKey={night?.key ?? null}
-              onSelect={setSelectedKey}
-            />
-            <Averages nights={list} days={range} goalMin={goals.sleepMin} />
-          </CusCard>
 
           <CusText variant="caption" tone="muted" className="px-1">
             {t("sleep.disclaimer")}
@@ -269,60 +247,6 @@ function TimeBox({ icon, label, value }: { icon: "moon" | "sun" | "eye"; label: 
   );
 }
 
-function StageRows({ night }: { night: SleepNight }) {
-  const t = useT();
-  const rows: [SleepStage, number][] = [
-    ["deep", night.deepMin],
-    ["light", night.lightMin],
-    ...(night.precise ? ([["rem", night.remMin]] as [SleepStage, number][]) : []),
-    ["awake", night.awakeMin],
-  ];
-  const sum = rows.reduce((a, [, m]) => a + m, 0) || 1;
-
-  return (
-    <View className="gap-2">
-      {rows.map(([s, min]) => (
-        <View key={s} className="flex-row items-center gap-2">
-          <View className="h-3 w-3 rounded-sm" style={{ backgroundColor: STAGE_COLORS[s] }} />
-          <CusText className="flex-1">{t(`sleep.stage.${s}`)}</CusText>
-          <CusText className="font-semibold">{formatDuration(min, t)}</CusText>
-          <CusText variant="caption" tone="muted" style={{ width: 40, textAlign: "right" }}>
-            {Math.round((min / sum) * 100)}%
-          </CusText>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function ScoresCard({ night }: { night: SleepNight }) {
-  const t = useT();
-  const s = night.scores;
-  if (!s) return null;
-  const rows = [
-    [t("sleep.score.fallAsleep"), s.fallAsleep],
-    [t("sleep.score.deep"), s.deep],
-    [t("sleep.score.efficiency"), s.efficiency],
-    [t("sleep.score.time"), s.time],
-    [t("sleep.score.getUp"), s.getUp],
-    [t("sleep.score.insomnia"), s.insomnia],
-  ] as const;
-
-  return (
-    <CusCard className="gap-2">
-      <CusText variant="heading">{t("sleep.scores")}</CusText>
-      {rows
-        .filter(([, v]) => v > 0)
-        .map(([label, v]) => (
-          <View key={label} className="flex-row items-center justify-between">
-            <CusText>{label}</CusText>
-            <CusText className="font-semibold">{v}</CusText>
-          </View>
-        ))}
-    </CusCard>
-  );
-}
-
 function VitalsCard({ night }: { night: SleepNight }) {
   const t = useT();
   const [v, setV] = useState<Awaited<ReturnType<typeof vitalsDuring>> | null>(null);
@@ -354,53 +278,5 @@ function VitalsCard({ night }: { night: SleepNight }) {
         {t("sleep.vitals.note")}
       </CusText>
     </CusCard>
-  );
-}
-
-/** Davrdagi o'rtachalar: davomiylik, yotish va turish vaqti, maqsadga yetgan kechalar. */
-function Averages({ nights, days, goalMin }: { nights: SleepNight[]; days: number; goalMin: number }) {
-  const t = useT();
-  const [now] = useState(Date.now);
-  const from = dateKey(now - (days - 1) * DAY_MS);
-  const inRange = nights.filter((n) => n.key >= from);
-  if (inRange.length === 0) {
-    return (
-      <CusText variant="caption" tone="muted">
-        {t("sleep.noNights")}
-      </CusText>
-    );
-  }
-  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  // Yotish vaqti yarim tundan o'tishi mumkin: 18:00 dan keyingisi "kecha" deb, oldingisi +24 soat deb olinadi.
-  const minutesOf = (ms: number) => {
-    const d = new Date(ms);
-    return d.getHours() * 60 + d.getMinutes();
-  };
-  const bed = avg(inRange.map((n) => {
-    const m = minutesOf(n.down);
-    return m < 18 * 60 ? m + 1440 : m;
-  }));
-  const wake = avg(inRange.map((n) => minutesOf(n.up)));
-  const reached = inRange.filter((n) => n.totalMin >= goalMin).length;
-
-  return (
-    <View className="flex-row flex-wrap gap-2">
-      <Item label={t("sleep.avg.duration")} value={formatDuration(avg(inRange.map((n) => n.totalMin)), t)} />
-      <Item label={t("sleep.avg.deep")} value={formatDuration(avg(inRange.map((n) => n.deepMin)), t)} />
-      <Item label={t("sleep.avg.bed")} value={clockFromMinutes(bed)} />
-      <Item label={t("sleep.avg.wake")} value={clockFromMinutes(wake)} />
-      <Item label={t("sleep.avg.goal")} value={t("sleep.avg.goalValue", { n: reached, of: inRange.length })} />
-    </View>
-  );
-}
-
-function Item({ label, value }: { label: string; value: string }) {
-  return (
-    <View className="min-w-[45%] flex-1 gap-0.5 rounded-xl border border-border px-3 py-2">
-      <CusText variant="caption" tone="muted" numberOfLines={1}>
-        {label}
-      </CusText>
-      <CusText className="font-bold">{value}</CusText>
-    </View>
   );
 }

@@ -1,10 +1,8 @@
-import Octicons from "@expo/vector-icons/Octicons";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
-import { CusButton, CusCard, CusDivider, CusSwitch, CusText } from "@/components/ui";
+import { CusButton, CusCard, CusDivider, CusEditButton, CusSwitch, CusText } from "@/components/ui";
 import type { TranslationKey } from "@/shared/i18n/translations";
 import { useT } from "@/shared/i18n/use-t";
-import { useThemeColor } from "@/shared/theme/use-theme-color";
 
 import { MAX_REMINDERS, type Reminder, type ReminderFailure } from "../api/reminders";
 import { hhmm } from "../lib/schedule";
@@ -25,16 +23,14 @@ type Props = {
   error: ReminderFailure | null;
   supported: boolean;
   onAdd: () => void;
-  onRemove: (id: number) => void;
+  onEdit: (reminder: Reminder) => void;
   onToggle: (id: number, open: boolean) => void;
   onRetry: () => void;
 };
 
-// "Soatdagi eslatmalar": avtomatik o'lchab bo'lmaydigan o'lchovlar (EKG va h.k.) uchun soat belgilangan vaqtda
+// "Soatdagi eslatmalar": rutinada yo'q o'lchovlar (bosim, shakar va h.k.) uchun soat belgilangan vaqtda
 // o'zi eslatadi. Ro'yxat soatdagi matnli budilniklar (boshqa ilovadan qo'yilganlari ham ko'rinadi).
-export function RemindersSection({ list, busy, error, supported, onAdd, onRemove, onToggle, onRetry }: Props) {
-  const muted = useThemeColor("muted", "#6B7385");
-  const danger = useThemeColor("danger", "#E5484D");
+export function RemindersSection({ list, busy, error, supported, onAdd, onEdit, onToggle, onRetry }: Props) {
   const t = useT();
 
   return (
@@ -66,21 +62,18 @@ export function RemindersSection({ list, busy, error, supported, onAdd, onRemove
               {list.map((r, i) => (
                 <View key={r.id}>
                   {i > 0 ? <CusDivider /> : null}
-                  <View className={`flex-row items-center gap-3 px-4 py-3 ${r.open ? "" : "opacity-60"}`}>
-                    <CusText className="text-xl font-bold">{hhmm(r.hour * 60 + r.minute)}</CusText>
-                    <CusText className="flex-1" numberOfLines={2}>
-                      {r.content || t("rem.alarm")}
-                    </CusText>
-                    <CusSwitch value={r.open} onValueChange={(v) => onToggle(r.id, v)} />
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t("rem.delete")}
-                      disabled={busy}
-                      onPress={() => onRemove(r.id)}
-                      hitSlop={8}
-                    >
-                      <Octicons name="trash" size={18} color={busy ? muted : danger} />
-                    </Pressable>
+                  {/* Yuqorida vaqt va kalit, pastda matn va tahrirlash. O'chirish — tahrirlash oynasida. */}
+                  <View className={`gap-1 px-4 py-3 ${r.open ? "" : "opacity-60"}`}>
+                    <View className="flex-row items-center gap-3">
+                      <CusText className="flex-1 text-xl font-bold">{hhmm(r.hour * 60 + r.minute)}</CusText>
+                      <CusSwitch value={r.open} onValueChange={(v) => onToggle(r.id, v)} />
+                    </View>
+                    <View className="flex-row items-center gap-3">
+                      <CusText className="flex-1" numberOfLines={2}>
+                        {r.content || t("rem.alarm")}
+                      </CusText>
+                      <CusEditButton label={r.content || t("rem.alarm")} disabled={busy} onPress={() => onEdit(r)} />
+                    </View>
                   </View>
                 </View>
               ))}

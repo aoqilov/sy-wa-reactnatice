@@ -18,20 +18,8 @@ export function clock(ms: number): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Kun boshidan daqiqa → "HH:MM" (o'rtacha yotish vaqti uchun; 24 dan oshsa aylanadi). */
-export function clockFromMinutes(min: number): string {
-  const m = ((Math.round(min) % 1440) + 1440) % 1440;
-  return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-}
-
 /** "YYYY-MM-DD" → "16.11" */
 export function shortDate(key: string): string {
   const [, m, d] = key.split("-");
   return `${d}.${m}`;
-}
-
-/** "YYYY-MM-DD" → hafta kuni indeksi (0 — yakshanba). */
-export function weekday(key: string): number {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d).getDay();
 }

@@ -1,26 +1,42 @@
-import { useState } from "react";
-import { Platform, View } from "react-native";
+import { useEffect } from "react";
+import { BackHandler, View } from "react-native";
 
 import { WatchConnectScreen } from "@/features/watch";
+import {
+  closeWatchConnect,
+  CONNECT_SUPPORTED,
+  useWatchConnectOpen,
+} from "@/shared/watch/connect-prompt";
 import { useWatchConnection } from "@/shared/watch/watch-connection";
 
-// Soat ulanmaguncha butun ilovani (header, tablar, hamma sahifa) to'liq ekran bilan to'sadi.
-// Asosiy ilova ostida mountda qoladi (holati yo'qolmaydi), faqat tegib bo'lmaydi. Soat ulangach (yoki aloqa
-// uzilsa) o'zi paydo bo'ladi/yo'qoladi.
+// "Soatni ulang" oynasi: butun ilova (header, tablar) ustida to'liq ekran. Ilovani to'smaydi: faqat so'ralganda ochiladi
+// (shared/watch/connect-prompt.ts), yopish tugmasi yoki Android "orqaga" bilan yopiladi, soat ulangach o'zi yopiladi.
+// Asosiy ilova ostida mountda qoladi (holati yo'qolmaydi).
 export function WatchGate() {
+  const open = useWatchConnectOpen();
   const { status } = useWatchConnection();
-  // Faqat dev + soat moduli yo'q (Expo Go) holatida UI ustida ishlash uchun to'siqni o'tkazib yuborish mumkin.
-  const [devSkip, setDevSkip] = useState(false);
+  const ready = status === "ready";
+  const visible = CONNECT_SUPPORTED && open && !ready;
 
-  if (status === "ready") return null;
-  // Web (Vercel'dagi namoyish): brauzerda soat moduli yo'q, to'siq hech qachon ochilmaydi — ko'rsatilmaydi.
-  if (Platform.OS === "web") return null;
-  if (__DEV__ && status === "unavailable" && devSkip) return null;
+  useEffect(() => {
+    if (ready) closeWatchConnect();
+  }, [ready]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeWatchConnect();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible]);
+
+  if (!visible) return null;
 
   return (
     // zIndex/elevation: Android'da tab bar (elevation) ustida turishi uchun
     <View className="absolute inset-0 bg-background" style={{ zIndex: 100, elevation: 100 }}>
-      <WatchConnectScreen onDevSkip={() => setDevSkip(true)} />
+      <WatchConnectScreen onClose={closeWatchConnect} />
     </View>
   );
 }

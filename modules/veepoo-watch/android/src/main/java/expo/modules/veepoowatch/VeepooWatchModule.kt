@@ -17,6 +17,9 @@ import expo.modules.kotlin.modules.ModuleDefinition
 class VeepooWatchModule : Module() {
   private var controllerInstance: WatchController? = null
 
+  /** Shu modul nusxasining hodisa yetkazuvchisi: controller jarayon uchun bitta, modul (JS) esa almashishi mumkin. */
+  private val sink: (String, Map<String, Any?>) -> Unit = { name, body -> sendEvent(name, body) }
+
   /** Ochiq turgan "Bluetooth'ni yoqing" tizim oynasining javobi (bir vaqtda faqat bittasi). */
   private var enablePromise: Promise? = null
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -26,8 +29,11 @@ class VeepooWatchModule : Module() {
     controllerInstance?.let { return it }
     val context = appContext.reactContext?.applicationContext
       ?: throw IllegalStateException("React konteksti mavjud emas")
-    return WatchController(context) { name, body -> sendEvent(name, body) }
-      .also { controllerInstance = it }
+    return WatchController.shared(context)
+      .also {
+        it.sink = sink
+        controllerInstance = it
+      }
   }
 
   override fun definition() = ModuleDefinition {
@@ -35,8 +41,19 @@ class VeepooWatchModule : Module() {
 
     Events("scan", "connection", "event", "bluetooth")
 
+    // Modul yaratilishi bilan controllerga ulanamiz: saqlangan soat bo'lsa, ilova ochilishi bilan qayta ulanish boshlanadi.
+    OnCreate {
+      try {
+        controller()
+      } catch (ignored: Throwable) {
+        // React konteksti hali tayyor emas: birinchi chaqiruvda ulanadi.
+      }
+    }
+
+    // JS yo'q qilinsa (qayta yuklash, ilova keshdan o'chirilishi) ulanish controller va servisda qoladi:
+    // faqat hodisalarni shu modulga yuborish to'xtaydi (yangi modul o'z sink'ini ulagan bo'lsa, unga tegmaymiz).
     OnDestroy {
-      controllerInstance?.release()
+      controllerInstance?.let { if (it.sink === sink) it.sink = null }
       controllerInstance = null
     }
 
@@ -86,6 +103,33 @@ class VeepooWatchModule : Module() {
     Function("disconnect") { controller().disconnect() }
     Function("disconnectAll") { controller().disconnectAll() }
     Function("getConnectionState") { controller().connectionSnapshot() }
+    // Fonda ulanib turish: servis bildirishnomasi matnlari joriy tilda (channel, connected, reconnecting, bluetoothOff, disconnect).
+    Function("setBackgroundTexts") { texts: Map<String, String> -> controller().setBackgroundTexts(texts) }
+    // Rutinalar fonda: jadval ({key, intervalMin, enabled}) saqlanadi, keyingi vaqtga budilnik qo'yiladi (RoutineScheduler).
+    Function("setRoutineSchedule") { routines: List<Map<String, Any?>> ->
+      val context = appContext.reactContext?.applicationContext ?: return@Function
+      RoutineScheduler.save(context, routines)
+    }
+    // Rutinalar o'z vaqtida ishlashi uchun: aniq budilnik ruxsati va batareya cheklovi (BackgroundReliability.kt).
+    Function("getBackgroundStatus") {
+      val context = appContext.reactContext?.applicationContext
+        ?: return@Function mapOf("exactAlarm" to true, "batteryUnrestricted" to true)
+      BackgroundReliability.status(context)
+    }
+    Function("openExactAlarmSettings") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function false
+      BackgroundReliability.openExactAlarmSettings(context, appContext.currentActivity)
+    }
+    Function("requestIgnoreBatteryOptimizations") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function false
+      BackgroundReliability.requestIgnoreBatteryOptimizations(context, appContext.currentActivity)
+    }
+    // Oxirgi rutina o'lchovi: servis bildirishnomasidagi "Oxirgi: puls 72 zarb/daq · 14:30" qatori.
+    Function("setRoutineLast") { key: String, value: String, at: Double ->
+      val context = appContext.reactContext?.applicationContext ?: return@Function
+      RoutineScheduler.saveLast(context, key, value, at.toLong())
+      WatchForegroundService.refresh(context)
+    }
 
     // O'lchovlar
     Function("readBattery") { controller().readBattery() }

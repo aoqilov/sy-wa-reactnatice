@@ -34,6 +34,38 @@ export function perDay(min: number, startMin = 0, endMin = DAY_END) {
   return Math.floor(Math.max(0, endMin - startMin) / min) + 1;
 }
 
+/**
+ * Rutinaning tungi tanaffusi: shu oraliqda o'lchanmaydi. Vaqtlar kun boshidan daqiqada; `from > to` — yarim tundan
+ * o'tadi (23:00–07:00). `on` o'chiq bo'lsa ham vaqtlar saqlanadi (qayta yoqilganda o'sha vaqtlar).
+ */
+export type QuietHours = { on: boolean; from: number; to: number };
+
+/** Kun boshidan `minute` tanaffus ichidami: `from` kiradi, `to` kirmaydi (23:00–07:00 → 07:00 da o'lchanadi). */
+export function inQuiet(q: QuietHours, minute: number): boolean {
+  if (!q.on || q.from === q.to) return false;
+  return q.from < q.to ? minute >= q.from && minute < q.to : minute >= q.from || minute < q.to;
+}
+
+/**
+ * Rutina o'lchaydigan vaqtlar (kun boshidan daqiqa): kun boshidan interval qadamidagi to'r, tanaffusdagilari
+ * tashlanadi. routine-runner ham shu to'r bo'yicha ishlaydi (bo'lak boshi tanaffusda bo'lsa, o'tkazib yuboriladi).
+ */
+export function routineSlots(intervalMin: number, quiet: QuietHours): number[] {
+  if (intervalMin <= 0) return [];
+  const slots: number[] = [];
+  for (let m = 0; m < 1440; m += intervalMin) if (!inQuiet(quiet, m)) slots.push(m);
+  return slots;
+}
+
+/** Rutinaning keyingi o'lchovi: bugungi keyingi to'r vaqti yoki "ertaga 07:00". */
+export function routineNext(now: Date, t: Translate, intervalMin: number, quiet: QuietHours) {
+  const slots = routineSlots(intervalMin, quiet);
+  if (slots.length === 0) return "—";
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const next = slots.find((m) => m > minutes);
+  return next !== undefined ? hhmm(next) : t("schedule.tomorrow", { v: hhmm(slots[0]) });
+}
+
 /** Keyingi o'lchov vaqti: oyna boshidan interval bo'yicha; oynadan tashqarida bo'lsa — keyingi oyna boshi. */
 export function nextRun(now: Date, t: Translate, min: number, startMin = 0, endMin = DAY_END) {
   const minutes = now.getHours() * 60 + now.getMinutes();

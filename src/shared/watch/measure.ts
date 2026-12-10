@@ -176,6 +176,20 @@ const DETECT_IDLE_MS = 15_000;
 const DETECT_MAX_MS = 150_000;
 const BODY_NO_CONTACT = 15; // barmoq hali tegmagan: shuncha paket kutiladi
 const BODY_LEAD_OFF = 4; // SDK: barmoq 4 marta ketma-ket ko'tarilsa, ilova o'lchovni to'xtatadi
+
+/**
+ * Rutina jadvalini tekshirish uchun: o'lchov eng ko'pi bilan qancha davom etadi (ms, yuqoridagi chegaralar). Soat bir
+ * vaqtda bitta o'lchov qiladi, shuning uchun bir vaqtga to'g'ri kelgan rutinalar ketma-ket bajariladi.
+ */
+export const MEASURE_MAX_MS: Partial<Record<MeasureKey, number>> = {
+  pulse: HR_MS,
+  oxygen: SPO2_MS,
+  pressurePump: CUFF_MAX_MS,
+  temperature: TEMP_MAX_MS,
+  sugar: GLUCOSE_MAX_MS,
+  blood: BLOOD_MAX_MS,
+  stress: DETECT_MAX_MS,
+};
 // EKG paytida soat boshqa ishda: band (optik o'lchov va h.k.), zaryadda yoki batareya past.
 const ECG_BUSY = ["BUSY", "DETECT_BP", "DETECT_HEART", "DETECT_AUTO_FIVE", "DETECT_SP", "DETECT_FTG", "DETECT_PPG", "CHARGING", "CHARG_LOW"];
 
@@ -502,11 +516,14 @@ export function startMeasure(key: MeasureKey, handlers: MeasureHandlers): () => 
 
     case "temperature": {
       // Vendor demo (BodyTemperatureDetectActivity.java) bo'yicha: `progress == 100` — o'lchov tugadi;
-      // `deviceState` 0 va 7 — qiymat yaroqli, 1-6 — band, 8 — batareya past, 9 — sensor xatosi;
+      // `deviceState` 0 va 7 — qiymat yaroqli, 1-6 — band, 8 — batareya past, 9 — soat taqilmagan;
       // `oprate` 0 — qo'llab-quvvatlanmaydi, 2 — o'lchash to'xtagan.
+      // 9: demo uni "sensor xatosi" deydi, iOS SDK esa aynan shu kodni `VPTemperatureTestStateNotWear = 0x09` deb
+      // ataydi. Taqilmagan soat havo yoki stol haroratini o'lchaydi, shuning uchun bunday natija saqlanmaydi.
       let last: number | undefined;
       let busy = 0;
-      let sensor = 0;
+      let notWorn = 0; // ketma-ket 9 holati
+      let notWornSeen = false;
       let idle: ReturnType<typeof setTimeout> | undefined;
       const touch = () => {
         cancelLater(idle);
@@ -524,7 +541,8 @@ export function startMeasure(key: MeasureKey, handlers: MeasureHandlers): () => 
         const state = typeof e.deviceState === "number" ? e.deviceState : 0;
         if (state === 8) return fail("lowBattery");
         if (state === 9) {
-          if (++sensor >= 3) fail("tempSensor");
+          notWornSeen = true;
+          if (++notWorn >= 3) fail("notWorn");
           return;
         }
         if (state >= 1 && state <= 6) {
@@ -532,12 +550,12 @@ export function startMeasure(key: MeasureKey, handlers: MeasureHandlers): () => 
           return;
         }
         busy = 0;
-        sensor = 0;
+        notWorn = 0;
         const percent = typeof e.progress === "number" ? e.progress : 0;
         const t = inRange(e.temp, 30, 43);
         if (t !== undefined) last = t;
         if (percent >= 100) {
-          if (last === undefined) return fail("tempSensor");
+          if (last === undefined) return fail(notWornSeen ? "notWorn" : "tempSensor");
           return done({ key, value: Math.round(last * 10) / 10 });
         }
         progress(percent / 100, last ?? null);

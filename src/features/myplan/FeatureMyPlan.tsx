@@ -4,11 +4,14 @@ import { ActivityIndicator, View } from "react-native";
 import { CusButton, CusCard, CusEmptyState, CusMenuTabs, CusScrollView, CusText } from "@/components/ui";
 import type { MetricKey } from "@/features/home/api/get-metrics";
 import { useMetrics } from "@/features/home/hooks/use-metrics";
+import { WatchRequiredOverlay } from "@/features/watch";
 import type { TranslationKey } from "@/shared/i18n/translations";
 import { useT } from "@/shared/i18n/use-t";
 import { useTabBarSpace } from "@/widgets/app-tabs/AppTabs";
 
-import type { SendFailure } from "./api/plans";
+import { myplanDemo } from "./api/myplan-demo";
+import { PLAN_EXCLUDED, type SendFailure } from "./api/plans";
+import type { Reminder } from "./api/reminders";
 import { PlanCard } from "./components/plan-card";
 import { RemindersSection } from "./components/reminders-section";
 import { RoutinesSection } from "./components/routines-section";
@@ -60,7 +63,14 @@ export function FeatureMyPlan() {
   const openRoutineSheet = (editingKey: MetricKey | null) =>
     setRoutineSheet((s) => ({ open: true, editingKey, nonce: s.nonce + 1 }));
   const reminders = useReminders();
-  const [reminderSheet, setReminderSheet] = useState({ open: false, nonce: 0 });
+  // `editing` — tahrirlanayotgan eslatma, null — yangisi.
+  const [reminderSheet, setReminderSheet] = useState<{ open: boolean; editing: Reminder | null; nonce: number }>({
+    open: false,
+    editing: null,
+    nonce: 0,
+  });
+  const openReminderSheet = (editing: Reminder | null) =>
+    setReminderSheet((s) => ({ open: true, editing, nonce: s.nonce + 1 }));
   const now = useNow();
   // Soatning o'z eslatmalari ("Soatda" tabi ochiq bo'lganda o'qiladi).
   const watchRem = useWatchReminders(tab === "watch");
@@ -91,7 +101,7 @@ export function FeatureMyPlan() {
   }
 
   const planned = (key: MetricKey) => p.plans.some((x) => x.key === key);
-  const canAdd = p.caps.some((c) => !planned(c.key));
+  const canAdd = p.caps.some((c) => !planned(c.key) && !PLAN_EXCLUDED.includes(c.key));
   const failedTitles = p.error?.keys
     .map((k) => metrics.find((m) => m.key === k)?.title)
     .filter(Boolean)
@@ -101,6 +111,11 @@ export function FeatureMyPlan() {
     <View className="flex-1 bg-background">
       <View className="px-4 pb-3 pt-4">
         <CusText variant="title">{t("tabs.myplan")}</CusText>
+        {myplanDemo() ? (
+          <CusText variant="caption" tone="muted">
+            {t("plan.demo")}
+          </CusText>
+        ) : null}
       </View>
       <CusMenuTabs tabs={TABS.map((x) => ({ label: t(x.label), value: x.value }))} value={tab} onChange={(v) => setTab(v as TabKey)} />
 
@@ -128,8 +143,8 @@ export function FeatureMyPlan() {
             busy={reminders.busy}
             error={reminders.error}
             supported={reminders.supported}
-            onAdd={() => setReminderSheet((s) => ({ open: true, nonce: s.nonce + 1 }))}
-            onRemove={(id) => void reminders.remove(id)}
+            onAdd={() => openReminderSheet(null)}
+            onEdit={openReminderSheet}
             onToggle={(id, open) => void reminders.setOpen(id, open)}
             onRetry={() => void reminders.read()}
           />
@@ -235,6 +250,9 @@ export function FeatureMyPlan() {
         )}
       </CusScrollView>
 
+      {/* Soat ulanmagan bo'lsa butun sahifa (tablar ham) ustida xira fon va "Soat ulanmagan" (header va tab bar ochiq) */}
+      <WatchRequiredOverlay description="watch.needed.myplan" />
+
       <PlanSheet
         key={sheet.nonce}
         visible={sheet.open}
@@ -273,7 +291,12 @@ export function FeatureMyPlan() {
         onClose={() => setReminderSheet((s) => ({ ...s, open: false }))}
         metrics={metrics}
         busy={reminders.busy}
-        onAdd={reminders.add}
+        editing={reminderSheet.editing}
+        onSave={(hour, minute, content) => {
+          const editing = reminderSheet.editing;
+          return editing ? reminders.edit(editing, hour, minute, content) : reminders.add(hour, minute, content);
+        }}
+        onDelete={reminders.remove}
       />
     </View>
   );
