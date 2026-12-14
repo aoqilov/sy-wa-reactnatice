@@ -1326,7 +1326,7 @@ final class WatchController {
   func readHealthReminds() {
     guard requireReady("readHealthReminds") else { return }
     var ended = false
-    pm?.veepooSDKSettingHealthRemind(with: VPDeviceHealthRemindType(rawValue: 0)!, opCode: 2, remindModel: nil, result: {
+    pm?.veepooSDKSettingHealthRemind(with: VPDeviceHealthRemindType(rawValue: 0)!, opCode: 2, remindModel: nil, resultBlock: {
       [weak self] success, complete, item in
       DispatchQueue.main.async {
         guard let self = self, !ended else { return }
@@ -1363,7 +1363,7 @@ final class WatchController {
     item.endHour = UInt8(min(endMin / 60, 23))
     item.endMinute = UInt8(endMin % 60)
     item.remindInterval = UInt8(min(max(interval, 1), 255))
-    pm?.veepooSDKSettingHealthRemind(with: kind, opCode: 1, remindModel: item, result: { [weak self] success, _, saved in
+    pm?.veepooSDKSettingHealthRemind(with: kind, opCode: 1, remindModel: item, resultBlock: { [weak self] success, _, saved in
       DispatchQueue.main.async {
         guard let self = self else { return }
         if success {
@@ -1398,11 +1398,14 @@ final class WatchController {
 
   func setLongSeat(on: Bool, startMin: Int, endMin: Int, threshold: Int) {
     guard requireReady("setLongSeat") else { return }
-    let m = VPDeviceLongSeatModel(
+    guard let m = VPDeviceLongSeatModel(
       longSeatStartHour: UInt(startMin / 60), longSeatStartMinute: UInt(startMin % 60),
       longSeatEndHour: UInt(endMin / 60), longSeatEndMinute: UInt(endMin % 60),
       longSeatGateValue: UInt(min(max(threshold, 30), 240)), longSeatState: on ? 1 : 0
-    )
+    ) else {
+      fail("setLongSeat", "VPDeviceLongSeatModel yaratib bo'lmadi")
+      return
+    }
     longSeat(m, mode: on ? 1 : 0, okStatus: on ? "OPEN_SUCCESS" : "CLOSE_SUCCESS")
   }
 
@@ -1427,7 +1430,10 @@ final class WatchController {
 
   func setHeartWarning(on: Bool, high: Int, low: Int) {
     guard requireReady("setHeartWarning") else { return }
-    let m = VPDeviceHeartAlarmModel(heartMaxValue: UInt(max(high, 0)), heartMinValue: UInt(max(low, 0)), openState: on)
+    guard let m = VPDeviceHeartAlarmModel(heartMaxValue: UInt(max(high, 0)), heartMinValue: UInt(max(low, 0)), openState: on) else {
+      fail("setHeartWarning", "VPDeviceHeartAlarmModel yaratib bo'lmadi")
+      return
+    }
     heartAlarm(m, mode: on ? 1 : 0, okStatus: on ? "OPEN_SUCCESS" : "CLOSE_SUCCESS")
   }
 
@@ -1730,7 +1736,7 @@ final class WatchController {
             let crc = String(th.crc)
             self.serverDials[crc] = th
             return [
-              "crc": crc, "name": th.fileUrl.map { ($0 as NSString).lastPathComponent }, "previewUrl": th.previewUrl,
+              "crc": crc, "name": (th.fileUrl as NSString).lastPathComponent, "previewUrl": th.previewUrl,
               "fileUrl": th.fileUrl, "shape": Int(th.dialShape), "available": true, "binProtocol": String(th.binProtocol),
             ]
           }
@@ -1768,13 +1774,13 @@ final class WatchController {
       guard let self = self else { return }
       guard let dial = dial else { return self.dialFail("DEVICE_INFO", error) }
       let manager = VPMarketDialManager.share()
-      manager?.downloadMarketDialBinFile(with: server, deviceMarketDialModel: dial, success: { [weak self] path in
+      manager.downloadMarketDialBinFile(with: server, deviceMarketDialModel: dial, success: { [weak self] path in
         DispatchQueue.main.async {
           guard let self = self else { return }
           guard let path = path else { return self.dialFail("DOWNLOAD") }
           self.dialStage("transfer", 0)
           var finished = false
-          manager?.startTransfer(withFilePath: path, transformProgress: { [weak self] progress in
+          manager.startTransfer(withFilePath: path, transformProgress: { [weak self] progress in
             DispatchQueue.main.async {
               guard let self = self, !finished else { return }
               let p = Int((progress * 100).rounded())
