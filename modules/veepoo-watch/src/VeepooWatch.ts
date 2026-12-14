@@ -122,6 +122,24 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
   /** Soatdagi "qo'ng'iroq eslatmasi" kaliti. Javob "socialSwitch" hodisasida (`phone`). */
   setCallNotifications(on: boolean): void;
   /**
+   * Soatdagi bildirishnoma kalitlari — qaysi turlar soatda ko'rinadi. `keys`: call, sms, telegram, whatsapp, ..., other
+   * (ro'yxat: src/shared/watch/notify-switches.ts). Hodisa "notifySwitches": har kalit uchun `{op: "item", key, state}`
+   * (SUPPORT_OPEN | SUPPORT_CLOSE | UNSUPPORT | UNKONW), oxirida `{op: "read"}` yoki `{op: "readFailed"}`. iOS'da har
+   * kalit alohida so'raladi, Android'da hammasi bitta javobda. Eski build'da yo'q.
+   */
+  readNotifySwitches?(keys: string[]): void;
+  /** Bitta kalit. Hodisa "notifySwitches" `{op: "set" | "setFailed", key, state}`. */
+  setNotifySwitch?(key: string, on: boolean): void;
+  /** Bir nechta kalit bitta buyruqda (soat qo'llamaydiganlari tashlab ketiladi). Hodisa "notifySwitches" `{op: "batch", ok}`. */
+  setNotifySwitches?(on: string[], off: string[]): void;
+  /**
+   * Android: "Bildirishnomalarga kirish" ruxsati berilganmi. Busiz Telegram va Instagram bildirishnomalari soatga
+   * uzatilmaydi (WatchNotifyListener.kt). iOS'da va eski build'da yo'q.
+   */
+  getNotifyAccess?(): boolean;
+  /** Android: shu ruxsat oynasi (Android 11+ da to'g'ridan-to'g'ri ilovaniki). Ochilsa — true. */
+  openNotifyAccessSettings?(): boolean;
+  /**
    * Soatga kiruvchi qo'ng'iroqni ko'rsatadi (sinov). Hodisalar: "callSent"; soatdagi tugmalar —
    * "phoneControl" {action: "reject" | "silence" | "answer"}.
    */

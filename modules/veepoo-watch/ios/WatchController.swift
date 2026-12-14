@@ -1513,8 +1513,8 @@ final class WatchController {
   // iOS'da ilova soatga bildirishnoma matnini yubora olmaydi: iPhone bildirishnomalarni ANCS orqali o'zi uzatadi.
   // Soatdagi kalitlar (qaysi turlar ko'rsatilsin) esa shu yerda o'qiladi/yoziladi.
 
-  /// VPSettingMessageSwitchType: 2 qo'ng'iroq, 3 SMS, 19 boshqa ilovalar.
-  private func messageSwitch(_ raw: Int, state: Int, _ done: @escaping (Int) -> Void) {
+  /// VPSettingMessageSwitchType: 2 qo'ng'iroq, 3 SMS, 19 boshqa ilovalar (to'liq ro'yxat: `notifyTypes`).
+  private func messageSwitch(_ raw: Int, state: Int, timeout: Double = 4, _ done: @escaping (Int) -> Void) {
     guard let type = VPSettingMessageSwitchType(rawValue: raw), let setting = VPSettingFunctionState(rawValue: state) else {
       return done(0)
     }
@@ -1526,7 +1526,8 @@ final class WatchController {
         done(Int(result.rawValue))
       }
     })
-    DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+    // Soatda bu tur bo'lmasa javob kelmasligi mumkin.
+    DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
       guard !answered else { return }
       answered = true
       done(0)
@@ -1560,6 +1561,107 @@ final class WatchController {
     messageSwitch(2, state: on ? 1 : 2) { [weak self] result in
       guard let self = self else { return }
       self.emitData("socialSwitch", ["phone": self.switchName(result)])
+    }
+  }
+
+  // Soatdagi bildirishnoma kalitlari: iPhone qaysi ilovalarning bildirishnomalarini uzatsa ham, soat faqat yoqiq turlarni
+  // ko'rsatadi ("Soat" → "Bildirishnomalar" sahifasi). Kalit nomlari JS bilan umumiy (src/shared/watch/notify-switches.ts).
+
+  /// JS kaliti → VPSettingMessageSwitchType raqami (SDK VPPublicDefine.h). 20 dan boshlab SDK'ning "ikkinchi paketi".
+  private static let notifyTypes: [String: Int] = [
+    "call": 2, "sms": 3, "wechat": 4, "qq": 5, "sina": 6, "facebook": 7, "x": 8, "flickr": 9, "linkedin": 10,
+    "whatsapp": 11, "line": 12, "instagram": 13, "snapchat": 14, "skype": 15, "gmail": 16, "dingtalk": 17,
+    "wechatWork": 18, "other": 19, "tiktok": 20, "telegram": 21, "connected2": 22, "kakaotalk": 23, "jingyou": 24,
+    "messenger": 25,
+  ]
+
+  /// Kalitlarni ketma-ket o'qiydi (SDK buyruqlarni parallel bajarmaydi). Hodisa "notifySwitches": har kalit uchun
+  /// {op: "item", key, state}, oxirida {op: "read"}. Soat javob bermagan tur "UNSUPPORT" deb hisoblanadi.
+  func readNotifySwitches(keys: [String]) {
+    guard requireReady("readNotifySwitches") else {
+      emitData("notifySwitches", ["op": "readFailed"])
+      return
+    }
+    var index = 0
+    func next() {
+      guard ready, index < keys.count else {
+        emitData("notifySwitches", ["op": ready ? "read" : "readFailed"])
+        return
+      }
+      let key = keys[index]
+      index += 1
+      guard let raw = Self.notifyTypes[key] else {
+        emitData("notifySwitches", ["op": "item", "key": key, "state": "UNSUPPORT"])
+        return next()
+      }
+      messageSwitch(raw, state: 0, timeout: 3) { [weak self] result in
+        guard let self = self else { return }
+        self.emitData("notifySwitches", ["op": "item", "key": key, "state": self.switchName(result)])
+        next()
+      }
+    }
+    next()
+  }
+
+  /// Bitta kalit. Hodisa "notifySwitches" {op: "set", key, state} yoki {op: "setFailed", key, state}.
+  func setNotifySwitch(key: String, on: Bool) {
+    guard requireReady("setNotifySwitch") else {
+      emitData("notifySwitches", ["op": "setFailed", "key": key])
+      return
+    }
+    guard let raw = Self.notifyTypes[key] else {
+      emitData("notifySwitches", ["op": "setFailed", "key": key, "state": "UNSUPPORT"])
+      return
+    }
+    messageSwitch(raw, state: on ? 1 : 2) { [weak self] result in
+      guard let self = self else { return }
+      let ok = result == (on ? 1 : 2)
+      self.emitData("notifySwitches", ["op": ok ? "set" : "setFailed", "key": key, "state": self.switchName(result)])
+    }
+  }
+
+  /// Bir nechta kalit bitta buyruqda: SDK soat qo'llamaydigan turlarni o'zi tashlab ketadi (hujjat). Soat har ulanganda
+  /// Telegram va Instagram'dan boshqa ilovalar o'chiriladi (JS: use-notify-defaults.ts). Hodisa "notifySwitches" {op: "batch", ok}.
+  ///
+  /// SDK metodi ObjC selektori bilan chaqiriladi: uning Swift'dagi nomi (`NSArray` parametri bilan) taxmin qilinmaydi, Mac
+  /// yo'qligida kompilyatsiya xatosi butun build'ni yiqitardi. [?] Javob bloki bitta holat qaytaradi: 4 — bajarildi.
+  func setNotifySwitches(on: [String], off: [String]) {
+    guard requireReady("setNotifySwitches") else {
+      emitData("notifySwitches", ["op": "batch", "ok": false])
+      return
+    }
+    let wanted = on.map { ($0, true) } + off.map { ($0, false) }
+    let models: [VPDeviceMessageTypeModel] = wanted.compactMap { item in
+      guard let raw = Self.notifyTypes[item.0], let type = VPSettingMessageSwitchType(rawValue: raw) else { return nil }
+      let model = VPDeviceMessageTypeModel()
+      model.messageType = type
+      model.setValue(item.1, forKey: "open")
+      return model
+    }
+    let selector = NSSelectorFromString("veepooSDKBatchSettingWithMessageTypeModels:completeBlock:")
+    guard !models.isEmpty, let manager = pm, manager.responds(to: selector), let imp = manager.method(for: selector) else {
+      log("[notify] batch: SDK metodi topilmadi")
+      emitData("notifySwitches", ["op": "batch", "ok": false])
+      return
+    }
+    var answered = false
+    let finish: (Bool) -> Void = { [weak self] ok in
+      guard !answered else { return }
+      answered = true
+      self?.emitData("notifySwitches", ["op": "batch", "ok": ok])
+    }
+    // VPSettingFunctionCompleteState: 0 soatda yo'q, 3 xato, 1/2/4 bajarildi.
+    let complete: @convention(block) (Int) -> Void = { [weak self] result in
+      DispatchQueue.main.async {
+        self?.log("[notify] batch javobi: \(result)")
+        finish(result != 0 && result != 3)
+      }
+    }
+    typealias Batch = @convention(c) (AnyObject, Selector, NSArray, @convention(block) (Int) -> Void) -> Void
+    unsafeBitCast(imp, to: Batch.self)(manager, selector, models as NSArray, complete)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+      if !answered { self?.log("[notify] batch: javob kelmadi") }
+      finish(false)
     }
   }
 

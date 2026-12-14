@@ -20,7 +20,7 @@ import { BatteryIndicator } from "@/widgets/app-header/battery-indicator";
 
 import { BtAudioCard } from "./components/bt-audio-card";
 import { CallForwardCard } from "./components/call-forward-card";
-import { CallNotifyCard } from "./components/call-notify-card";
+import { NotifyCard } from "./components/notify-card";
 import { WatchDevPanel } from "./WatchDevPanel";
 
 // Header bosilganda ochiladigan sahifa: ulangan soat haqida ma'lumot (model, batareya, versiya, imkoniyatlar,
@@ -141,11 +141,11 @@ export function FeatureWatch() {
         <CusButton title={t("watchInfo.dials.open")} disabled={!ready} onPress={() => router.push("/watch/dials")} />
       </CusCard>
 
-      {/* Telefon qo'ng'iroqlarini soatga uzatish (kalit) */}
-      {/* Qo'ng'iroqlar: Android — ilova uzatadi (CallForwardCard), iOS — soatdagi kalit (CallNotifyCard). Har biri
-          o'z platformasida chiqadi. */}
+      {/* Qo'ng'iroqlar: Android — ilova soatga uzatadi (CallForwardCard, faqat Android). Bildirishnomalar (NotifyCard,
+          ikkala platformada): iPhone'da soatdagi kalitlar (qo'ng'iroq ham), Android'da Telegram va Instagram'ni ilova
+          uzatadi. */}
       <CallForwardCard connected={ready} />
-      <CallNotifyCard connected={ready} />
+      <NotifyCard connected={ready} />
       {/* Soatdagi "Связь" bo'limi: qo'ng'iroqda soat orqali gaplashish va musiqa soat dinamigidan */}
       <BtAudioCard connected={ready} />
 

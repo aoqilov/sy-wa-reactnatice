@@ -10,6 +10,7 @@ import { DAY_END, hhmm, routineNext, routineSlots } from "../lib/schedule";
 import { BackgroundCheckCard } from "./background-check-card";
 import { PlanCard } from "./plan-card";
 import { WatchAutoMeasureCard } from "./watch-auto-measure-card";
+import { WatchNotifyCard } from "./watch-notify-card";
 
 type Props = {
   routines: Routine[];
@@ -37,6 +38,8 @@ export function RoutinesSection({ routines, metrics, now, onAdd, onEdit, onToggl
       ) : null}
       {/* Android: aniq budilnik ruxsati va batareya cheklovi (ikkalasi joyida bo'lsa ko'rinmaydi) */}
       <BackgroundCheckCard active={routines.some((r) => r.enabled)} />
+      {/* iPhone: soatda "Boshqa ilovalar" o'chiq bo'lsa rutina eslatmasi soatga chiqmaydi (yoqiq bo'lsa ko'rinmaydi) */}
+      <WatchNotifyCard active={routines.some((r) => r.enabled)} />
 
       {routines.length === 0 ? (
         <CusCard>

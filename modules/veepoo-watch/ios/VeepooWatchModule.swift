@@ -109,6 +109,12 @@ public final class VeepooWatchModule: Module {
       self.run { $0.sendNotification(title: title, body: body, variant: variant) }
     }
     Function("setCallNotifications") { (on: Bool) in self.run { $0.setCallNotifications(on: on) } }
+    // Soatdagi bildirishnoma kalitlari (qo'ng'iroq, SMS, Telegram ..., boshqa ilovalar): hodisa "notifySwitches"
+    Function("readNotifySwitches") { (keys: [String]) in self.run { $0.readNotifySwitches(keys: keys) } }
+    Function("setNotifySwitch") { (key: String, on: Bool) in self.run { $0.setNotifySwitch(key: key, on: on) } }
+    Function("setNotifySwitches") { (on: [String], off: [String]) in
+      self.run { $0.setNotifySwitches(on: on, off: off) }
+    }
     Function("sendIncomingCall") { (name: String, number: String) in
       self.run { $0.emitData("callSent", ["name": name, "number": number, "unsupported": true]) }
     }

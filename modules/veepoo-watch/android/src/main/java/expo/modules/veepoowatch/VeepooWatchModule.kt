@@ -178,6 +178,19 @@ class VeepooWatchModule : Module() {
 
     // Qo'ng'iroq (sinov bosqichi)
     Function("setCallNotifications") { on: Boolean -> controller().setCallNotifications(on) }
+    // Soatdagi bildirishnoma kalitlari ("Bildirishnomalar" sahifasi, iOS bilan bir xil): hodisa "notifySwitches"
+    Function("readNotifySwitches") { keys: List<String> -> controller().readNotifySwitches(keys) }
+    Function("setNotifySwitch") { key: String, on: Boolean -> controller().setNotifySwitch(key, on) }
+    Function("setNotifySwitches") { on: List<String>, off: List<String> -> controller().setNotifySwitches(on, off) }
+    // Telegram va Instagram bildirishnomalarini soatga uzatish uchun "Bildirishnomalarga kirish" ruxsati (WatchNotifyListener)
+    Function("getNotifyAccess") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function false
+      WatchNotifyListener.hasAccess(context)
+    }
+    Function("openNotifyAccessSettings") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function false
+      WatchNotifyListener.openAccessSettings(context, appContext.currentActivity)
+    }
     Function("sendIncomingCall") { name: String, number: String -> controller().sendIncomingCall(name, number) }
     Function("endIncomingCall") { controller().endIncomingCall() }
     // Soatning klassik Bluetooth'i: qo'ng'iroqda soat orqali gaplashish va musiqa soat dinamigidan

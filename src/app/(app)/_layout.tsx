@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useWatchPersonSync } from "@/features/activity";
 import { useRoutineNoticeTexts } from "@/features/myplan/hooks/use-routine-notice-texts";
 import { startRoutineRunner } from "@/features/myplan/lib/routine-runner";
+import { useWatchNotifyDefaults } from "@/features/watch/hooks/use-notify-defaults";
 import { useWatchBackgroundTexts } from "@/shared/watch/use-background-texts";
 import { AppHeader } from "@/widgets/app-header/AppHeader";
 import { AppTabs } from "@/widgets/app-tabs/AppTabs";
@@ -25,6 +26,8 @@ export default function AppLayout() {
   useWatchBackgroundTexts();
   // Android: servis bildirishnomasida rutinalar ("Soat har 5 daqiqada puls o'lchaydi") joriy tilda.
   useRoutineNoticeTexts();
+  // iPhone: birinchi ulanishda soatda ilovalar bildirishnomalari o'chiriladi, rutina bo'lsa "Boshqa ilovalar" yoqiladi.
+  useWatchNotifyDefaults();
 
   return (
     <View className="flex-1 bg-background">
