@@ -103,6 +103,8 @@ function fromWatch(r: WatchRecord): HistoryReading {
       return reading("sugar", [r.value], r.risk && RISK[r.risk] ? currentT(RISK[r.risk]) : undefined);
     case "hrv":
       return reading("hrv", [r.value]);
+    case "stress":
+      return reading("stress", [r.value]);
     case "blood": {
       const s = bloodSummary(r.parts, currentT);
       return {

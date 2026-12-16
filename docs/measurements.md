@@ -309,6 +309,9 @@ MET ham shu sababdan ilovadan boshlanmaydi (`isSupportMetAppDetect` false). U il
   - `stressStop` — natijasiz to'xtadi → `noData`.
 - **Oqim:** soat o'zi yakunlaydi. 15 s jimlik yoki 150 s chegara → `noData`.
 - **Holat:** ≤ 25 bo'shashgan, ≤ 50 normal, ≤ 75 o'rtacha, > 75 yuqori.
+- **Avto-o'lchash:** soatdagi Stress Monitor kaliti ("Soat" → "Salomatlik nazorati"). Natijalar kunlik 5 daqiqalik
+  ma'lumotda keladi (Android `OriginData3.pressure`, iOS `stress`), 1..100 dan tashqarisi tashlanadi, Tarix'da 30
+  daqiqalik median. `pressure` aynan stress ekani soatda tasdiqlanmagan **[?]**.
 - **Soatda sinalmagan.** Natija qiymati qanday kelishi (0..100 butun son ekani) birinchi o'lchovda tekshiriladi.
 
 ## 11. Tana tarkibi (`bodyComp`)

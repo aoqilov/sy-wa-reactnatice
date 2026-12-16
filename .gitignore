@@ -45,3 +45,7 @@ example
 # local module native build output
 modules/**/build/
 modules/**/.cxx/
+
+# Soat ekranlari namunalari (S105 UI, ~225 MB): ilova ishlatmaydi, faqat lokal ma'lumotnoma.
+# EAS build arxiviga ham tushmasin (EAS_NO_VCS=1 bilan .gitignore hisobga olinadi).
+assets/soat-rasmlari/

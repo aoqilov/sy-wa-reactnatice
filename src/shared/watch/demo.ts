@@ -15,14 +15,14 @@ const DEMO_PLATFORM_KEY = "demo.platform";
 
 /**
  * Qaysi telefonning ko'rinishi: haqiqiy qurilmada — o'zi. Soatsiz dev web'da namuna uchun tanlanadi: manzilga
- * `?platform=android` yoki `?platform=ios` qo'shilsa, tanlov brauzerda eslab qolinadi (standart — iPhone).
+ * `?ui=android` yoki `?ui=ios` qo'shilsa, tanlov brauzerda eslab qolinadi (standart — iPhone).
  * Faqat platformaga qarab farq qiladigan sahifalar uchun ("Bildirishnomalar").
  */
 export function uiPlatform(): "ios" | "android" {
   if (Platform.OS === "android") return "android";
   if (Platform.OS !== "web" || !watchDemo() || typeof window === "undefined") return "ios";
   try {
-    const asked = new URLSearchParams(window.location.search).get("platform");
+    const asked = new URLSearchParams(window.location.search).get("ui");
     if (asked === "android" || asked === "ios") window.localStorage.setItem(DEMO_PLATFORM_KEY, asked);
     return window.localStorage.getItem(DEMO_PLATFORM_KEY) === "android" ? "android" : "ios";
   } catch {

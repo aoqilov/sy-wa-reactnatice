@@ -11,12 +11,12 @@ import { runWatchTask } from "./watch-queue";
 // so'rovda bir necha turni o'qiydi (`readDeviceManualData`, native `readManualData`). Natija telefonga saqlanadi:
 // History soat ulanmagan paytda ham ochiladi, sinxron esa faqat yangisini qo'shadi.
 
-export type WatchRecordKind = "bp" | "hr" | "spo2" | "temp" | "glucose" | "blood" | "hrv";
+export type WatchRecordKind = "bp" | "hr" | "spo2" | "temp" | "glucose" | "blood" | "hrv" | "stress";
 
 /** `auto` — soat "Rejam" jadvali bo'yicha o'zi o'lchagan (kunlik 5 daqiqalik ma'lumotdan). */
 export type WatchRecord = (
   | { kind: "bp"; at: number; sys: number; dia: number; hr?: number }
-  | { kind: "hr" | "spo2" | "temp" | "hrv"; at: number; value: number }
+  | { kind: "hr" | "spo2" | "temp" | "hrv" | "stress"; at: number; value: number }
   | { kind: "glucose"; at: number; value: number; risk?: GlucoseRisk }
   | { kind: "blood"; at: number; parts: BloodParts }
 ) & { auto?: boolean };
@@ -25,7 +25,7 @@ export type SyncResult = { ok: true; added: number } | { ok: false; reason: Sync
 /** notReady — soat ulanmagan; busy — o'lchov ketyapti; outdated — eski APK; noReply / failed — soat javob bermadi. */
 export type SyncFailure = "notReady" | "busy" | "outdated" | "noReply" | "failed";
 
-// "hrv" o'qilmaydi: HRV alohida o'lchov sifatida olib tashlangan.
+// "hrv" o'qilmaydi: HRV alohida o'lchov sifatida olib tashlangan. "stress" faqat kunlik (avto) ma'lumotdan olinadi.
 const KINDS: WatchRecordKind[] = ["bp", "hr", "spo2", "temp", "glucose", "blood"];
 const RECORDS_KEY = "watchHistory.v1";
 const SYNCED_AT_KEY = "watchHistory.syncedAt";
@@ -37,7 +37,7 @@ const MAX_MS = 45_000;
 /** Kunlik ma'lumot ko'p (kuniga 288 ta 5 daqiqalik yozuv): uzoqroq kutiladi. */
 const DAILY_IDLE_MS = 15_000;
 const DAILY_MAX_MS = 120_000;
-/** Puls va SpO2 soatda deyarli uzluksiz yoziladi: tarix to'lib ketmasligi uchun shuncha vaqtlik o'rtachaga yig'iladi. */
+/** Puls, SpO2 va stress soatda tez-tez yoziladi: tarix to'lib ketmasligi uchun shuncha vaqtlik o'rtachaga yig'iladi. */
 const DAILY_BUCKET_MS = 30 * 60 * 1000;
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -103,6 +103,10 @@ function toRecord(kind: WatchRecordKind, r: Record<string, unknown>): WatchRecor
       const values = (Array.isArray(r.values) ? r.values : []).map(num).filter((v): v is number => v !== undefined && v >= 5 && v <= 300);
       return values.length ? { kind, at, value: median(values) } : undefined;
     }
+    case "stress": {
+      const v = inRange(num(r.value), 1, 100);
+      return v === undefined ? undefined : { kind, at, value: v };
+    }
   }
 }
 
@@ -163,7 +167,7 @@ function readStream(
   });
 }
 
-/** Kunlik 5 daqiqalik yozuv → avto-o'lchov yozuvlari (puls va SpO2 hali yig'ilmagan, 5 daqiqalik). */
+/** Kunlik 5 daqiqalik yozuv → avto-o'lchov yozuvlari (puls, SpO2 va stress hali yig'ilmagan, 5 daqiqalik). */
 function fromDaily(r: Record<string, unknown>): WatchRecord[] {
   const [y, mo, d, h, mi] = [r.y, r.mo, r.d, r.h, r.mi].map(num);
   if (y === undefined || mo === undefined || d === undefined || h === undefined || mi === undefined) return [];
@@ -189,6 +193,9 @@ function fromDaily(r: Record<string, unknown>): WatchRecord[] {
   const glucose = inRange(scaled(num(r.glucose), 35, 100), 1, 35);
   if (glucose !== undefined) out.push({ kind: "glucose", at, value: round(glucose, 0.1), auto: true });
 
+  const stress = inRange(num(r.stress), 1, 100);
+  if (stress !== undefined) out.push({ kind: "stress", at, value: stress, auto: true });
+
   if (r.blood && typeof r.blood === "object") {
     const rec = toRecord("blood", { ...(r.blood as Record<string, unknown>), at: at / 1000 });
     if (rec) out.push({ ...rec, auto: true });
@@ -196,12 +203,12 @@ function fromDaily(r: Record<string, unknown>): WatchRecord[] {
   return out;
 }
 
-/** Puls va SpO2: 30 daqiqalik bo'laklarga yig'ish (median), vaqti — bo'lak boshi. */
+/** Puls, SpO2 va stress: 30 daqiqalik bo'laklarga yig'ish (median), vaqti — bo'lak boshi. */
 function bucketContinuous(records: WatchRecord[]): WatchRecord[] {
-  const groups = new Map<string, { kind: "hr" | "spo2"; at: number; values: number[] }>();
+  const groups = new Map<string, { kind: "hr" | "spo2" | "stress"; at: number; values: number[] }>();
   const rest: WatchRecord[] = [];
   for (const r of records) {
-    if (r.kind !== "hr" && r.kind !== "spo2") {
+    if (r.kind !== "hr" && r.kind !== "spo2" && r.kind !== "stress") {
       rest.push(r);
       continue;
     }

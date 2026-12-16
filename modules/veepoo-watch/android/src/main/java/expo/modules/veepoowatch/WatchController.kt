@@ -512,7 +512,6 @@ class WatchController private constructor(context: Context) {
 
   private fun authenticate(token: Int) = safe("confirmDevicePwd") {
     emitConn("authenticating")
-    socialStates.clear() // bildirishnoma kalitlari shu ulanishda soatdan yangidan keladi
     manager.confirmDevicePwd(
       writer("confirmDevicePwd"),
       object : IPwdDataListener {
@@ -1405,7 +1404,7 @@ class WatchController private constructor(context: Context) {
 
   /**
    * Soatning kunlik 5 daqiqalik ma'lumoti: avto-o'lchash ("Rejam") natijalari shu yerga yoziladi — puls, bosim,
-   * harorat, (yangi protokolda) SpO2, shakar, qon tahlili. Bugundan boshlab [days] kun (soat saqlaganidan ko'p emas).
+   * harorat, (yangi protokolda) SpO2, shakar, stress, qon tahlili. Bugundan boshlab [days] kun (soat saqlaganidan ko'p emas).
    * SDK hujjati: protokol versiyasi 3 yoki 5 bo'lsa `IOriginData3Listener`, aks holda `IOriginDataListener`.
    * Faqat biror o'lchov bor 5 daqiqalik yozuvlar yuboriladi: "dailyData" `{records}` (bo'laklab), oxirida
    * `{complete}`, vaqt tugasa `{timeout}`. Vaqt soatning mahalliy vaqti (y, mo, d, h, mi) — JS Date'ga o'giradi.
@@ -1490,6 +1489,7 @@ class WatchController private constructor(context: Context) {
                   "hrs" to positive(d.ppgs),
                   "spo2" to positive(d.oxygens),
                   "glucose" to d.bloodGlucose.toDouble().takeIf { it > 0 },
+                  "stress" to d.pressure.takeIf { it in 1..100 }, // SDK'da stress "pressure" deb ataladi
                   "blood" to blood,
                 ),
               )
@@ -1621,147 +1621,14 @@ class WatchController private constructor(context: Context) {
   // ---------------------------------------------------------------- bildirishnoma (7.2)
 
   private fun socialListener(): ISocialMsgDataListener = object : ISocialMsgDataListener {
-    override fun onSocialMsgSupportDataChange(data: FunctionSocailMsgData?) = onSocial(data, second = false)
-    override fun onSocialMsgSupportDataChange2(data: FunctionSocailMsgData?) = onSocial(data, second = true)
+    override fun onSocialMsgSupportDataChange(data: FunctionSocailMsgData?) = onSocial(data)
+    override fun onSocialMsgSupportDataChange2(data: FunctionSocailMsgData?) = onSocial(data)
   }
 
-  private fun onSocial(data: FunctionSocailMsgData?, second: Boolean) {
+  private fun onSocial(data: FunctionSocailMsgData?) {
     if (data == null) return
     lastSocial = data
-    // Har paketdan faqat o'z maydonlari olinadi: ikkinchi paket obyektidagi birinchi paket maydonlari (va aksincha)
-    // standart qiymatda bo'lishi mumkin.
-    for (key in if (second) SOCIAL_PACKET2 else SOCIAL_PACKET1) {
-      val status = SOCIAL_FIELDS[key]?.get?.invoke(data) ?: continue
-      if (status != EFunctionStatus.UNKONW) socialStates[key] = status
-    }
     emitData("socialSwitch", "other" to data.other?.name, "phone" to data.phone?.name, "sms" to data.msg?.name)
-    // Ikkinchi paket kelsa javob to'liq; kelmasa (soat 17 tadan kam turni qo'llaydi) biroz kutib yakunlaymiz.
-    if (notifyRead != null || notifySets.isNotEmpty() || notifyBatch) {
-      mainHandler.removeCallbacks(notifySettle)
-      mainHandler.postDelayed(notifySettle, if (second) 0L else SOCIAL_PACKET2_WAIT_MS)
-    }
-  }
-
-  // ---------------------------------------------------------------- soatdagi bildirishnoma kalitlari
-  //
-  // "Bildirishnomalar" sahifasi: iPhone bilan bir xil JS API (readNotifySwitches / setNotifySwitch / setNotifySwitches,
-  // hodisa "notifySwitches"). SDK hamma kalitni bitta obyektda (FunctionSocailMsgData) o'qiydi va yozadi; holat soat
-  // ulanganda (parol tekshiruvi) o'zi keladi. Ikkinchi paket (TikTok, Telegram, ...) alohida javobda keladi.
-  // Android telefon bildirishnomalarni soatga o'zi uzatmaydi: Telegram va Instagram'nikini WatchNotifyListener o'qib,
-  // [forwardAppNotification] orqali yuboradi (soatda shu ilova kaliti yoqiq bo'lsa).
-
-  /** Soatdan kelgan kalit holatlari (JS kaliti → holat), ikki paket birlashtirilgan. Har ulanishda yangidan. */
-  private val socialStates = ConcurrentHashMap<String, EFunctionStatus>()
-  @Volatile private var notifyRead: List<String>? = null
-  /** Yozilgan, javobi kutilayotgan kalitlar (kalit → kerakli holat). */
-  private val notifySets = ConcurrentHashMap<String, EFunctionStatus>()
-  @Volatile private var notifyBatch = false
-  private val notifySettle = Runnable { settleNotify() }
-
-  /** Javob kelgach (yoki kutish tugagach) o'qish/yozish natijasini JS'ga beradi. */
-  private fun settleNotify() {
-    mainHandler.removeCallbacks(notifySettle)
-    notifyRead?.let { keys ->
-      notifyRead = null
-      if (socialStates.isEmpty()) {
-        emitData("notifySwitches", "op" to "readFailed")
-      } else {
-        for (key in keys) emitData("notifySwitches", "op" to "item", "key" to key, "state" to (socialStates[key]?.name ?: "UNSUPPORT"))
-        emitData("notifySwitches", "op" to "read")
-      }
-    }
-    for ((key, want) in notifySets.entries.toList()) {
-      notifySets.remove(key)
-      val now = socialStates[key]
-      val op = if (now == want) "set" else "setFailed"
-      emitData("notifySwitches", "op" to op, "key" to key, "state" to now?.name)
-    }
-    if (notifyBatch) {
-      notifyBatch = false
-      emitData("notifySwitches", "op" to "batch", "ok" to true)
-    }
-  }
-
-  /** Yozish uchun obyekt: SDK keshi, yo'q bo'lsa oxirgi javob. Bo'sh maydonlar ma'lum holat bilan to'ldiriladi. */
-  private fun socialData(): FunctionSocailMsgData? {
-    val data = manager.functionSocailMsgData ?: lastSocial ?: return null
-    for ((key, field) in SOCIAL_FIELDS) {
-      if (field.get(data) == null) socialStates[key]?.let { field.set(data, it) }
-    }
-    return data
-  }
-
-  /** Hodisa "notifySwitches": har kalit uchun {op: "item", key, state}, so'ng {op: "read"} (yoki {op: "readFailed"}). */
-  fun readNotifySwitches(keys: List<String>) = safe("readNotifySwitches") {
-    if (!requireReady("readNotifySwitches")) {
-      emitData("notifySwitches", "op" to "readFailed")
-      return@safe
-    }
-    notifyRead = keys
-    mainHandler.removeCallbacks(notifySettle)
-    mainHandler.postDelayed(notifySettle, SOCIAL_REPLY_WAIT_MS) // javob kelmasa ulanishdagi holat bilan
-    manager.readSocialMsg(writer("readSocialMsg"), socialListener())
-  }
-
-  /** Bitta kalit. Hodisa "notifySwitches" {op: "set" | "setFailed", key, state}. */
-  fun setNotifySwitch(key: String, on: Boolean) = safe("setNotifySwitch") {
-    val field = SOCIAL_FIELDS[key]
-    val data = if (ready) socialData() else null
-    if (field == null || data == null || socialStates[key] == EFunctionStatus.UNSUPPORT) {
-      emitData("notifySwitches", "op" to "setFailed", "key" to key, "state" to socialStates[key]?.name)
-      return@safe
-    }
-    val want = if (on) EFunctionStatus.SUPPORT_OPEN else EFunctionStatus.SUPPORT_CLOSE
-    field.set(data, want)
-    notifySets[key] = want
-    mainHandler.removeCallbacks(notifySettle)
-    mainHandler.postDelayed(notifySettle, SOCIAL_REPLY_WAIT_MS)
-    manager.settingSocialMsg(writer("settingSocialMsg"), socialListener(), data)
-  }
-
-  /**
-   * Bir nechta kalit bitta buyruqda; soat qo'llamaydiganlari tashlab ketiladi. Hammasi allaqachon kerakli holatda bo'lsa
-   * soatga hech narsa yozilmaydi. Hodisa "notifySwitches" {op: "batch", ok}.
-   */
-  fun setNotifySwitches(on: List<String>, off: List<String>) = safe("setNotifySwitches") {
-    val data = if (ready) socialData() else null
-    if (data == null) {
-      emitData("notifySwitches", "op" to "batch", "ok" to false)
-      return@safe
-    }
-    var changed = false
-    val wanted = on.map { it to EFunctionStatus.SUPPORT_OPEN } + off.map { it to EFunctionStatus.SUPPORT_CLOSE }
-    for ((key, want) in wanted) {
-      val field = SOCIAL_FIELDS[key] ?: continue
-      val now = socialStates[key] ?: field.get(data)
-      if (now == null || now == EFunctionStatus.UNSUPPORT || now == want) continue
-      field.set(data, want)
-      changed = true
-    }
-    if (!changed) {
-      emitData("notifySwitches", "op" to "batch", "ok" to true)
-      return@safe
-    }
-    notifyBatch = true
-    mainHandler.removeCallbacks(notifySettle)
-    mainHandler.postDelayed(notifySettle, SOCIAL_REPLY_WAIT_MS)
-    manager.settingSocialMsg(writer("settingSocialMsg"), socialListener(), data)
-  }
-
-  /**
-   * Telegram yoki Instagram bildirishnomasi (WatchNotifyListener): soat ulangan va soatda shu ilova kaliti yoqiq bo'lsa
-   * soatga o'sha ilova turi bilan yuboriladi. Matn JS'ga va jurnalga yozilmaydi.
-   */
-  fun forwardAppNotification(app: String, title: String, body: String): Boolean {
-    val kind = FORWARD_KINDS[app] ?: return false
-    if (!ready || socialStates[app] != EFunctionStatus.SUPPORT_OPEN) return false
-    var sent = false
-    safe("forwardNotification") {
-      manager.sendSocialMsgContent(writer("forwardNotification"), ContentSocailSetting(kind, title, body))
-      sent = true
-    }
-    if (sent) emitData("notifyForwarded", "app" to app)
-    return sent
   }
 
   fun readNotificationSwitches() = safe("readNotificationSwitches") {
@@ -2249,7 +2116,8 @@ class WatchController private constructor(context: Context) {
   //
   // S105/E500 intervalli `AutoMeasureData` API'sini qo'llamaydi (isSupportAutoMeasure = false: SDK Toast ko'rsatib, javob
   // bermaydi). Soat o'z jadvali bilan o'lchaydi, ilova esa har bir ko'rsatkich uchun faqat yoqish/o'chirish kalitini yozadi:
-  // puls, bosim, HRV, harorat, shakar, qon tarkibi — "shaxsiylashtirish" sozlamasida (readCustomSetting/changeCustomSetting),
+  // puls, bosim, HRV, harorat, shakar, stress, qon tarkibi, aniq uyqu — "shaxsiylashtirish" sozlamasida
+  // (readCustomSetting/changeCustomSetting; soatdagi Settings → Health monitor kalitlari),
   // kechasi SpO2 — alohida (readSpo2hAutoDetect/settingSpo2hAutoDetect). synapse-soat'dagi `VPSettingAutomatic*Test` kalitlari
   // shular. Bu to'rt buyruq SDK'da FunctionCheckUtil tekshiruvidan o'tmaydi: Toast chiqmaydi.
 
@@ -2268,6 +2136,10 @@ class WatchController private constructor(context: Context) {
         "temperature" to data.autoTemperatureDetect?.name,
         "bloodGlucose" to data.bloodGlucoseDetection?.name,
         "bloodComponent" to data.bloodComponentDetect?.name,
+        "stress" to data.stressDetect?.name,
+        // Soatdagi "Scientific Sleep": alohida biti yo'q, uni PPG kaliti boshqaradi (iOS SDK izohi: VPSettingAccurateSleep
+        // "hozircha ishlamaydi, VPSettingAutomaticPPGTest ishlatiladi"; uni-app SDK'da ham scientificSleep = shu bit).
+        "scientificSleep" to data.ppg?.name,
       )
     }
   }
@@ -2280,7 +2152,9 @@ class WatchController private constructor(context: Context) {
   /**
    * Bitta ko'rsatkichning avto-o'lchash kalitini yozadi. Avval [readAutoSwitches] chaqirilgan bo'lishi kerak: SDK
    * buyruqni soat oxirgi yuborgan sozlamadan quradi (`CustomSetting(CustomSettingData)` hamma maydonni nusxalaydi),
-   * shuning uchun faqat shu kalit o'zgaradi. `key`: heartRate | bloodPressure | hrv | temperature | bloodGlucose | bloodComponent.
+   * shuning uchun faqat shu kalit o'zgaradi. Har yozishdan keyin qayta o'qish shart (JS: use-health-switches.ts), aks holda
+   * keyingi yozuv oldingisini qaytarib qo'yadi. `key`: heartRate | bloodPressure | hrv | temperature | bloodGlucose |
+   * bloodComponent | stress | scientificSleep.
    */
   fun setAutoSwitch(key: String, on: Boolean) = safe("setAutoSwitch") {
     if (!requireReady("setAutoSwitch")) return@safe
@@ -2298,6 +2172,8 @@ class WatchController private constructor(context: Context) {
       "temperature" -> setting.setIsOpenAutoTemperatureDetect(status)
       "bloodGlucose" -> setting.setIsOpenBloodGlucoseDetect(status)
       "bloodComponent" -> setting.setIsOpenBloodComponentDetect(status)
+      "stress" -> setting.setStressDetect(status)
+      "scientificSleep" -> setting.setIsOpenPPG(status)
       else -> {
         emitData("error", "op" to "setAutoSwitch", "message" to "Noma'lum kalit: $key")
         return@safe
@@ -2693,44 +2569,6 @@ class WatchController private constructor(context: Context) {
       "unit.stress" to "/ 100",
     )
 
-    // Soatdagi bildirishnoma kalitlari ("Bildirishnomalar" sahifasi)
-    private const val SOCIAL_PACKET2_WAIT_MS = 1_200L // birinchi paketdan keyin ikkinchisini kutish
-    private const val SOCIAL_REPLY_WAIT_MS = 5_000L // soat umuman javob bermasa
-
-    /** JS kaliti → FunctionSocailMsgData maydoni (iOS'dagi nomlar bilan bir xil: WatchController.swift notifyTypes). */
-    private val SOCIAL_FIELDS: Map<String, SocialField> = mapOf(
-      "call" to SocialField({ it.phone }, { d, s -> d.phone = s }),
-      "sms" to SocialField({ it.msg }, { d, s -> d.msg = s }),
-      "wechat" to SocialField({ it.wechat }, { d, s -> d.wechat = s }),
-      "qq" to SocialField({ it.qq }, { d, s -> d.qq = s }),
-      "sina" to SocialField({ it.sina }, { d, s -> d.sina = s }),
-      "facebook" to SocialField({ it.facebook }, { d, s -> d.facebook = s }),
-      "x" to SocialField({ it.twitter }, { d, s -> d.twitter = s }),
-      "flickr" to SocialField({ it.flickr }, { d, s -> d.flickr = s }),
-      "linkedin" to SocialField({ it.linkin }, { d, s -> d.linkin = s }),
-      "whatsapp" to SocialField({ it.whats }, { d, s -> d.whats = s }),
-      "line" to SocialField({ it.line }, { d, s -> d.line = s }),
-      "instagram" to SocialField({ it.instagram }, { d, s -> d.instagram = s }),
-      "snapchat" to SocialField({ it.snapchat }, { d, s -> d.snapchat = s }),
-      "skype" to SocialField({ it.skype }, { d, s -> d.skype = s }),
-      "gmail" to SocialField({ it.gmail }, { d, s -> d.gmail = s }),
-      "dingtalk" to SocialField({ it.dingding }, { d, s -> d.dingding = s }),
-      "wechatWork" to SocialField({ it.wxWork }, { d, s -> d.wxWork = s }),
-      "other" to SocialField({ it.other }, { d, s -> d.other = s }),
-      "tiktok" to SocialField({ it.tikTok }, { d, s -> d.tikTok = s }),
-      "telegram" to SocialField({ it.telegram }, { d, s -> d.telegram = s }),
-      "connected2" to SocialField({ it.connected2_me }, { d, s -> d.connected2_me = s }),
-      "kakaotalk" to SocialField({ it.kakaoTalk }, { d, s -> d.kakaoTalk = s }),
-      "messenger" to SocialField({ it.messenger }, { d, s -> d.messenger = s }),
-      "zalo" to SocialField({ it.zalo }, { d, s -> d.zalo = s }),
-      "viber" to SocialField({ it.viber }, { d, s -> d.viber = s }),
-    )
-    /** SDK hujjati: birinchi paket — 17 tur va "boshqa", ikkinchisi — qolganlari (soat qo'llasa). */
-    private val SOCIAL_PACKET2 = setOf("tiktok", "telegram", "connected2", "kakaotalk", "messenger", "zalo", "viber")
-    private val SOCIAL_PACKET1 = SOCIAL_FIELDS.keys - SOCIAL_PACKET2
-    /** Soatga uzatiladigan ilovalar (WatchNotifyListener). */
-    private val FORWARD_KINDS = mapOf("telegram" to ESocailMsg.TELEGRAM, "instagram" to ESocailMsg.INSTAGRAM)
-
     @Volatile private var instance: WatchController? = null
 
     /** Jarayon uchun yagona controller: Expo moduli ham, foreground servis ham shu bilan ishlaydi. */
@@ -2738,14 +2576,5 @@ class WatchController private constructor(context: Context) {
       instance ?: synchronized(this) {
         instance ?: WatchController(context).also { instance = it }
       }
-
-    /** Bor controller (yaratmaydi): bildirishnoma tinglovchisi soat ulanmagan bo'lsa ulanishni boshlab yubormasin. */
-    fun current(): WatchController? = instance
   }
 }
-
-/** FunctionSocailMsgData'ning bitta maydoni (soatdagi bitta bildirishnoma kaliti). */
-private class SocialField(
-  val get: (FunctionSocailMsgData) -> EFunctionStatus?,
-  val set: (FunctionSocailMsgData, EFunctionStatus) -> Unit,
-)

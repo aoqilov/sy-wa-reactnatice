@@ -966,7 +966,8 @@ final class WatchController {
       return xs.isEmpty ? nil : xs
     }
 
-    // Puls, bosim, qadam (5 daqiqalik): {"10:40": {heartValue, systolic, diastolic, stepValue, calValue, disValue, ppgs}}
+    // Puls, bosim, qadam, stress (5 daqiqalik): {"10:40": {heartValue, systolic, diastolic, stepValue, calValue, disValue,
+    // ppgs, stress}}
     if let original = VPDataBaseOperation.veepooSDKGetOriginalData(withDate: date, andTableID: table) {
       for (k, v) in original {
         guard let key = k as? String, let f = v as? [String: Any] else { continue }
@@ -974,6 +975,7 @@ final class WatchController {
           "hr": positive(int(f["heartValue"])), "sys": positive(int(f["systolic"])), "dia": positive(int(f["diastolic"])),
           "step": positive(int(f["stepValue"])), "cal": double(f["calValue"]).flatMap { $0 > 0 ? $0 : nil },
           "dis": double(f["disValue"]).flatMap { $0 > 0 ? $0 : nil }, "hrs": ints(f["ppgs"]) ?? ints(f["ecgs"]),
+          "stress": positive(int(f["stress"])),
         ])
       }
     }
@@ -1216,9 +1218,12 @@ final class WatchController {
     }
   }
 
-  /// Avto-o'lchash kalitlari (JS kaliti → VPSettingBaseFunctionSwitchType raqami).
+  /// Avto-o'lchash kalitlari (JS kaliti → VPSettingBaseFunctionSwitchType raqami). "scientificSleep" (soatdagi Scientific
+  /// Sleep) — 17, VPSettingAutomaticPPGTest: SDK izohiga ko'ra 18 (VPSettingAccurateSleep) hozircha ishlamaydi, uyquni shu
+  /// kalit boshqaradi.
   private static let autoSwitchTypes: [(key: String, raw: Int)] = [
     ("heartRate", 5), ("bloodPressure", 6), ("hrv", 13), ("temperature", 24), ("bloodGlucose", 27), ("bloodComponent", 31),
+    ("stress", 29), ("scientificSleep", 17),
   ]
 
   /// Bitta kalitni o'qiydi/yozadi. VPSettingFunctionState: 0 o'qish, 1 yoqish, 2 o'chirish.
@@ -1251,7 +1256,7 @@ final class WatchController {
     }
   }
 
-  /// "autoSwitches" {status, heartRate, bloodPressure, hrv, temperature, bloodGlucose, bloodComponent}.
+  /// "autoSwitches" {status, heartRate, bloodPressure, hrv, temperature, bloodGlucose, bloodComponent, stress, scientificSleep}.
   /// SDK buyruqlarni parallel bajarmaydi: kalitlar ketma-ket o'qiladi.
   func readAutoSwitches() {
     guard requireReady("readAutoSwitches") else { return }
@@ -1565,7 +1570,7 @@ final class WatchController {
   }
 
   // Soatdagi bildirishnoma kalitlari: iPhone qaysi ilovalarning bildirishnomalarini uzatsa ham, soat faqat yoqiq turlarni
-  // ko'rsatadi ("Soat" → "Bildirishnomalar" sahifasi). Kalit nomlari JS bilan umumiy (src/shared/watch/notify-switches.ts).
+  // ko'rsatadi (ilova hammasini yoqadi). Kalit nomlari JS bilan umumiy (src/shared/watch/notify-switches.ts).
 
   /// JS kaliti → VPSettingMessageSwitchType raqami (SDK VPPublicDefine.h). 20 dan boshlab SDK'ning "ikkinchi paketi".
   private static let notifyTypes: [String: Int] = [
@@ -1621,7 +1626,7 @@ final class WatchController {
   }
 
   /// Bir nechta kalit bitta buyruqda: SDK soat qo'llamaydigan turlarni o'zi tashlab ketadi (hujjat). Soat har ulanganda
-  /// Telegram va Instagram'dan boshqa ilovalar o'chiriladi (JS: use-notify-defaults.ts). Hodisa "notifySwitches" {op: "batch", ok}.
+  /// hamma ilovalar yoqiladi (JS: use-notify-defaults.ts). Hodisa "notifySwitches" {op: "batch", ok}.
   ///
   /// SDK metodi ObjC selektori bilan chaqiriladi: uning Swift'dagi nomi (`NSArray` parametri bilan) taxmin qilinmaydi, Mac
   /// yo'qligida kompilyatsiya xatosi butun build'ni yiqitardi. [?] Javob bloki bitta holat qaytaradi: 4 — bajarildi.

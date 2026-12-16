@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { CusButton, CusCard, CusText } from "@/components/ui";
 import { useT } from "@/shared/i18n/use-t";
 import { useThemeColor } from "@/shared/theme/use-theme-color";
-import { uiPlatform, watchDemo } from "@/shared/watch/demo";
+import { watchDemo } from "@/shared/watch/demo";
 import {
   notifySwitchesSupported,
   OTHER_KEY,
@@ -26,10 +26,10 @@ export function WatchNotifyCard({ active }: { active: boolean }) {
   const connected = status === "ready" || watchDemo();
   const s = useNotifySwitches();
   // Android'da rutina eslatmasini ilova soatga o'zi yuboradi va kalitni o'zi yoqadi (WatchController.kt sendNotification).
-  const supported = notifySwitchesSupported() && uiPlatform() !== "android";
+  const supported = notifySwitchesSupported();
   const known = s.states[OTHER_KEY];
 
-  // Faqat shu kalitni o'qiymiz (butun ro'yxat "Bildirishnomalar" sahifasida).
+  // Faqat shu kalitni o'qiymiz.
   useEffect(() => {
     if (supported && active && connected && known === undefined) void readNotifySwitches([OTHER_KEY]);
   }, [supported, active, connected, known]);

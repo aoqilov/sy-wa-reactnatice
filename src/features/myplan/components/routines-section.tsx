@@ -9,7 +9,6 @@ import { type Routine, ROUTINE_KEYS } from "../api/routines";
 import { DAY_END, hhmm, routineNext, routineSlots } from "../lib/schedule";
 import { BackgroundCheckCard } from "./background-check-card";
 import { PlanCard } from "./plan-card";
-import { WatchAutoMeasureCard } from "./watch-auto-measure-card";
 import { WatchNotifyCard } from "./watch-notify-card";
 
 type Props = {
@@ -80,9 +79,6 @@ export function RoutinesSection({ routines, metrics, now, onAdd, onEdit, onToggl
           {canAdd ? <CusButton title={t("routine.add")} variant="outline" onPress={onAdd} /> : null}
         </>
       )}
-
-      {/* iOS: soatning o'z avto-o'lchashi — ilova yopiq bo'lsa ham ishlaydi */}
-      <WatchAutoMeasureCard />
 
       <CusText variant="caption" tone="muted">
         {t("routine.note")}

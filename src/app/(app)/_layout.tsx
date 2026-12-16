@@ -26,7 +26,7 @@ export default function AppLayout() {
   useWatchBackgroundTexts();
   // Android: servis bildirishnomasida rutinalar ("Soat har 5 daqiqada puls o'lchaydi") joriy tilda.
   useRoutineNoticeTexts();
-  // iPhone: birinchi ulanishda soatda ilovalar bildirishnomalari o'chiriladi, rutina bo'lsa "Boshqa ilovalar" yoqiladi.
+  // iPhone: soat har ulanganda undagi hamma bildirishnoma turlari yoqiladi (Android'da tegilmaydi).
   useWatchNotifyDefaults();
 
   return (

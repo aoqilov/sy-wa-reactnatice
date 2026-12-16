@@ -1,27 +1,28 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { AppState, Platform } from "react-native";
+import { useSyncExternalStore } from "react";
+import { Platform } from "react-native";
 
 import watchModule, { type WatchEvent } from "../../../modules/veepoo-watch";
 import { uiPlatform, watchDemo } from "./demo";
-import { logWatch } from "./watch-log";
 
-// iPhone: soatdagi bildirishnoma kalitlari. Bildirishnomalarni soatga iPhone o'zi uzatadi (ANCS), soat esa faqat kaliti
-// yoqiq turlarni ko'rsatadi: qo'ng'iroq, SMS, Telegram, WhatsApp ... va "Boshqa ilovalar" (soat tanimaydigan hammasi,
-// Synapse Watch eslatmalari ham shu orqali keladi). Ilova bildirishnoma matnini ko'rmaydi, faqat kalitlarni boshqaradi.
-// Android telefon bildirishnomalarni soatga o'zi uzatmaydi: Telegram va Instagram'nikini ilova o'qib, soatga o'zi yuboradi
-// (WatchNotifyListener.kt, "Bildirishnomalarga kirish" ruxsati bilan); qolgan ilovalarniki umuman o'qilmaydi.
+// iPhone: telefon bildirishnomalari soatda. Ularni soatga iPhone o'zi uzatadi (ANCS), ilova matnini ko'rmaydi; soat esa faqat
+// o'zidagi kaliti yoqiq turlarni ko'rsatadi, shuning uchun soat har ulanganda hamma kalitlar yoqiladi
+// (2026-12-15 qarori, features/watch/hooks/use-notify-defaults.ts). Soat buyruqlarni parallel bajarmaydi: hamma
+// o'qish/yozish bitta navbatdan o'tadi.
 //
-// Ilovalardan foydalanuvchi faqat Telegram va Instagram'ni tanlaydi; qolgan hammasi soatda doim o'chiq: ilova ularni
-// soat har ulanganda o'chiradi (2026-12-14 qarori, hooks/use-notify-defaults.ts).
-//
-// Holat ulanish davomida shu yerda turadi ("Soat" kartasi, "Bildirishnomalar" sahifasi, Rejam → Rutinalar). Soat
-// buyruqlarni parallel bajarmaydi, shuning uchun hamma o'qish/yozish bitta navbatdan o'tadi.
+// Android bildirishnomalarni soatga o'zi uzatmaydi, ilova ham uzatmaydi (2026-12-16 qarori): buning uchun kerak bo'lgan
+// "Bildirishnomalarga kirish" servisi (NotificationListenerService) bor APK'ni Play Protect bloklaydi. Soatga faqat
+// Synapse Watch'ning o'z eslatmalari (WatchController.kt sendNotification) va qo'ng'iroqlar boradi.
 
-export const PHONE_KEYS = ["call", "sms"] as const;
-/** Sahifada ko'rsatiladigan, foydalanuvchi o'zi yoqadigan ilovalar. Soat qo'llamaganlari yashiriladi. */
-export const APP_KEYS = ["telegram", "instagram"] as const;
-/** Ko'rsatilmaydi va soatda doim o'chiq: soat har ulanganda o'chiriladi. Kalit nomlari: WatchController.notifyTypes. */
-const FORCED_OFF_KEYS = [
+/** Soat tanimaydigan ilovalar; Synapse Watch eslatmalari ham shu kalit orqali keladi. */
+export const OTHER_KEY = "other";
+/**
+ * Soat har ulanganda yoqiladigan kalitlar (soat qo'llamaydiganlarini native tashlab ketadi). Nomlari:
+ * WatchController.swift'dagi notifyTypes. Qo'ng'iroq ("call") yo'q: u o'zgartirilmaydi.
+ */
+const ALL_KEYS = [
+  "sms",
+  "telegram",
+  "instagram",
   "whatsapp",
   "facebook",
   "messenger",
@@ -43,67 +44,38 @@ const FORCED_OFF_KEYS = [
   "jingyou",
   "zalo",
   "viber",
+  OTHER_KEY,
 ] as const;
-export const OTHER_KEY = "other";
 
-export type AppKey = (typeof APP_KEYS)[number];
-export type NotifyKey = (typeof PHONE_KEYS)[number] | AppKey | typeof OTHER_KEY;
+export type NotifyKey = (typeof ALL_KEYS)[number];
 /** `unknown` — soat javob bermadi yoki xato qaytardi. */
 export type NotifyState = "on" | "off" | "unsupported" | "unknown";
 
-/**
- * Sahifadagi kalitlar. Android'da faqat ilovalar: qo'ng'iroq — "Qo'ng'iroqlar soatda" kartasi, SMS va boshqa ilovalar
- * soatga bormaydi (ilova ularni uzatmaydi), "boshqa ilovalar" kalitini rutina eslatmasi o'zi yoqadi (WatchController.kt).
- */
-const shownKeys = (): NotifyKey[] =>
-  uiPlatform() === "android" ? [...APP_KEYS] : [...PHONE_KEYS, ...APP_KEYS, OTHER_KEY];
-
-/** Ilova nomlari tarjima qilinmaydi. */
-export const APP_NAME: Record<AppKey, string> = {
-  telegram: "Telegram",
-  instagram: "Instagram",
-};
-
-/** Soatsiz dev (web, Expo Go — `watchDemo`): UI'ni ko'rish uchun birinchi ulanishdan keyingi holat. */
-const DEMO_STATES: Partial<Record<NotifyKey, NotifyState>> = {
-  call: "on",
-  sms: "on",
-  telegram: "off",
-  instagram: "off",
-  other: "on",
-};
-/** Demo: soat javobiga o'xshash kechikish ("o'qilmoqda" va kalit kutish holati ham ko'rinsin). */
-const DEMO_READ_MS = 120;
-const DEMO_SET_MS = 500;
+/** Soatsiz dev (web, Expo Go — `watchDemo`): Rejam kartasi uchun. */
+const DEMO_STATES: Partial<Record<NotifyKey, NotifyState>> = { other: "on" };
+const DEMO_DELAY_MS = 400;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Native kalitni ketma-ket o'qiydi (javob kelmasa 3 s): butun ro'yxat uchun kutish chegarasi shundan. */
+/** iOS har kalitni alohida so'raydi (javob kelmasa 3 s): kutish chegarasi shundan. */
 const READ_MS_PER_KEY = 3_500;
 const SET_TIMEOUT_MS = 8_000;
 const BATCH_TIMEOUT_MS = 12_000;
 
 export type NotifySwitches = {
   states: Partial<Record<NotifyKey, NotifyState>>;
-  /** Soatdan o'qilmoqda. */
-  reading: boolean;
-  /** Shu ulanishda butun ro'yxat o'qildi. */
-  read: boolean;
-  /** Oxirgi o'qish muvaffaqiyatsiz (soat ulanmagan yoki javob bermadi). */
-  readFailed: boolean;
   /** Yuborilgan, soat javobi kutilayotgan qiymatlar. */
   pending: Partial<Record<NotifyKey, boolean>>;
   /** Soat o'zgartirmadi. */
   failed: Partial<Record<NotifyKey, boolean>>;
 };
 
-const EMPTY: NotifySwitches = { states: {}, reading: false, read: false, readFailed: false, pending: {}, failed: {} };
+const EMPTY: NotifySwitches = { states: {}, pending: {}, failed: {} };
 
 let state: NotifySwitches = EMPTY;
 const listeners = new Set<() => void>();
 const waiters = new Set<(e: WatchEvent) => void>();
 let started = false;
 let queue: Promise<unknown> = Promise.resolve();
-let fullReadQueued = false;
 
 function setState(patch: Partial<NotifySwitches>) {
   state = { ...state, ...patch };
@@ -123,7 +95,7 @@ function asState(v: unknown): NotifyState {
   return "unknown";
 }
 
-const isKey = (v: unknown): v is NotifyKey => typeof v === "string" && (shownKeys() as string[]).includes(v);
+const isKey = (v: unknown): v is NotifyKey => typeof v === "string" && (ALL_KEYS as readonly string[]).includes(v);
 
 /** Hodisadan holatni yangilaydi (kim so'raganidan qat'i nazar). */
 function apply(e: WatchEvent) {
@@ -139,7 +111,7 @@ function apply(e: WatchEvent) {
 }
 
 function ensureStarted() {
-  if (started || !watchModule || (Platform.OS !== "ios" && Platform.OS !== "android")) return;
+  if (started || !watchModule || Platform.OS !== "ios") return;
   started = true;
   watchModule.addListener("event", (e) => {
     if (e.type !== "notifySwitches") return;
@@ -174,53 +146,38 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** Faqat iPhone (dev web'da — `?ui=ios` namunasi). */
 export function notifySwitchesSupported(): boolean {
-  if (watchDemo()) return true;
+  if (watchDemo()) return uiPlatform() === "ios";
   return (
-    (Platform.OS === "ios" || Platform.OS === "android") &&
+    Platform.OS === "ios" &&
     typeof watchModule?.readNotifySwitches === "function" &&
     typeof watchModule.setNotifySwitch === "function" &&
     typeof watchModule.setNotifySwitches === "function"
   );
 }
 
-/** Soatdan o'qiydi; `keys` berilmasa sahifadagi hammasi. Muvaffaqiyatli bo'lsa true. */
-export function readNotifySwitches(keys: NotifyKey[] = shownKeys()): Promise<boolean> {
+/** Kalitlarni soatdan o'qiydi. Muvaffaqiyatli bo'lsa true. */
+export function readNotifySwitches(keys: NotifyKey[]): Promise<boolean> {
   ensureStarted();
-  const full = keys.length === shownKeys().length;
   return enqueue(async () => {
     if (watchDemo()) {
-      setState({ reading: true, readFailed: false });
-      for (const key of keys) {
-        await sleep(DEMO_READ_MS);
-        setState({ states: { ...state.states, [key]: DEMO_STATES[key] ?? "unsupported" } });
-      }
-      if (full) fullReadQueued = false;
-      setState({ reading: false, read: state.read || full });
+      await sleep(DEMO_DELAY_MS);
+      const states = { ...state.states };
+      for (const key of keys) states[key] = DEMO_STATES[key] ?? "unsupported";
+      setState({ states });
       return true;
     }
     const watch = watchModule;
     if (!notifySwitchesSupported() || !watch?.readNotifySwitches) return false;
-    setState({ reading: true, readFailed: false });
     const reply = waitFor((e) => e.op === "read" || e.op === "readFailed", keys.length * READ_MS_PER_KEY + 3_000);
     try {
       watch.readNotifySwitches(keys);
     } catch {
       // javob kelmaydi: kutish muddati tugaydi
     }
-    const ok = (await reply)?.op === "read";
-    if (full) fullReadQueued = false;
-    setState({ reading: false, read: state.read || (ok && full), readFailed: !ok });
-    if (!ok) logWatch("[bildirishnoma] soatdagi kalitlar o'qilmadi");
-    return ok;
+    return (await reply)?.op === "read";
   });
-}
-
-/** Butun ro'yxat shu ulanishda hali o'qilmagan bo'lsa o'qiydi (karta va sahifa ochilganda). */
-export function ensureNotifySwitchesRead() {
-  if (state.read || fullReadQueued || !notifySwitchesSupported()) return;
-  fullReadQueued = true;
-  void readNotifySwitches();
 }
 
 /** Bitta kalit. Javob kelguncha `pending` da yangi qiymat turadi. Soat qabul qilsa true. */
@@ -229,7 +186,7 @@ export function setNotifySwitch(key: NotifyKey, on: boolean): Promise<boolean> {
   setState({ pending: { ...state.pending, [key]: on }, failed: without(state.failed, key) });
   return enqueue(async () => {
     if (watchDemo()) {
-      await sleep(DEMO_SET_MS);
+      await sleep(DEMO_DELAY_MS);
       setState({ states: { ...state.states, [key]: on ? "on" : "off" }, pending: without(state.pending, key) });
       return true;
     }
@@ -247,94 +204,22 @@ export function setNotifySwitch(key: NotifyKey, on: boolean): Promise<boolean> {
   });
 }
 
-/**
- * Soat har ulanganda bitta buyruq: Telegram va Instagram'dan boshqa hamma ilovalar o'chiriladi (doim o'chiq).
- * `firstRun` — shu soat birinchi marta ulandi: Telegram va Instagram ham o'chiriladi, keyin ularni foydalanuvchi o'zi
- * yoqadi. `otherOn` — "Boshqa ilovalar" yoqiladi (rutina eslatmalari shu orqali keladi). Qo'ng'iroq va SMS o'zgarmaydi.
- * Soat qabul qilsa true.
- */
-export function applyNotifyPolicy({ firstRun, otherOn }: { firstRun: boolean; otherOn: boolean }): Promise<boolean> {
+/** Soat har ulanganda bitta buyruq: hamma bildirishnoma turlari yoqiladi. Soat qabul qilsa true. */
+export function enableAllNotifications(): Promise<boolean> {
   ensureStarted();
   return enqueue(async () => {
     const watch = watchModule;
     if (!notifySwitchesSupported() || !watch?.setNotifySwitches) return false;
     const reply = waitFor((e) => e.op === "batch", BATCH_TIMEOUT_MS);
     try {
-      watch.setNotifySwitches(otherOn ? [OTHER_KEY] : [], [...FORCED_OFF_KEYS, ...(firstRun ? APP_KEYS : [])]);
+      watch.setNotifySwitches([...ALL_KEYS], []);
     } catch {
       // javob kelmaydi
     }
     const ok = (await reply)?.ok === true;
-    if (ok) {
-      // O'qilgan holat eskirdi: o'zgartirilganlarni shu yerda ham yangilaymiz (keyingi o'qish aniqlaydi).
-      const states = { ...state.states };
-      if (firstRun) for (const key of APP_KEYS) if (states[key] === "on") states[key] = "off";
-      if (otherOn && states.other !== "unsupported") states.other = "on";
-      setState({ states });
-    }
+    if (ok && state.states.other !== "unsupported") setState({ states: { ...state.states, other: "on" } });
     return ok;
   });
-}
-
-// ---------------------------------------------------------------- Android: "Bildirishnomalarga kirish" ruxsati
-
-/** Android: Telegram va Instagram bildirishnomalarini soatga uzatish uchun ruxsat kerak. */
-export const notifyAccessNeeded = () =>
-  uiPlatform() === "android" && (watchDemo() || typeof watchModule?.getNotifyAccess === "function");
-
-/** Demo (web, `?platform=android`): ruxsat berilmagan holatdan boshlanadi, "Ruxsat berish" uni beradi. */
-let demoAccess = false;
-const accessListeners = new Set<() => void>();
-
-/** Ruxsat berilganmi (kerak bo'lmagan platformada true). */
-export function readNotifyAccess(): boolean {
-  if (!notifyAccessNeeded()) return true;
-  if (watchDemo()) return demoAccess;
-  if (!watchModule?.getNotifyAccess) return true;
-  try {
-    return watchModule.getNotifyAccess();
-  } catch {
-    return false;
-  }
-}
-
-/** Telefon sozlamalaridagi ruxsat oynasi. Ochilsa true. */
-export function openNotifyAccessSettings(): boolean {
-  if (watchDemo()) {
-    // Telefon sozlamalaridan qaytgandek.
-    setTimeout(() => {
-      demoAccess = true;
-      accessListeners.forEach((l) => l());
-    }, DEMO_SET_MS);
-    return true;
-  }
-  try {
-    return watchModule?.openNotifyAccessSettings?.() ?? false;
-  } catch {
-    return false;
-  }
-}
-
-/** Ruxsat holati: foydalanuvchi sozlamalardan qaytganda qayta o'qiladi. */
-export function useNotifyAccess(): boolean {
-  const [granted, setGranted] = useState(readNotifyAccess);
-  useEffect(() => {
-    if (!notifyAccessNeeded()) return;
-    const refresh = () => setGranted(readNotifyAccess());
-    accessListeners.add(refresh);
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") refresh();
-    });
-    return () => {
-      accessListeners.delete(refresh);
-      sub.remove();
-    };
-  }, []);
-  return granted;
-}
-
-export function getNotifySwitches(): NotifySwitches {
-  return state;
 }
 
 function subscribe(listener: () => void) {
