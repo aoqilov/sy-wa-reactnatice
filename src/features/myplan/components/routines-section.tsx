@@ -6,6 +6,7 @@ import { useT } from "@/shared/i18n/use-t";
 
 import type { Plan } from "../api/plans";
 import { type Routine, ROUTINE_KEYS } from "../api/routines";
+import { hasNotice } from "../lib/routine-notice";
 import { DAY_END, hhmm, routineNext, routineSlots } from "../lib/schedule";
 import { BackgroundCheckCard } from "./background-check-card";
 import { PlanCard } from "./plan-card";
@@ -37,8 +38,9 @@ export function RoutinesSection({ routines, metrics, now, onAdd, onEdit, onToggl
       ) : null}
       {/* Android: aniq budilnik ruxsati va batareya cheklovi (ikkalasi joyida bo'lsa ko'rinmaydi) */}
       <BackgroundCheckCard active={routines.some((r) => r.enabled)} />
-      {/* iPhone: soatda "Boshqa ilovalar" o'chiq bo'lsa rutina eslatmasi soatga chiqmaydi (yoqiq bo'lsa ko'rinmaydi) */}
-      <WatchNotifyCard active={routines.some((r) => r.enabled)} />
+      {/* Soatda "Boshqa ilovalar" o'chiq bo'lsa rutina eslatmasi soatga chiqmaydi (yoqiq bo'lsa ko'rinmaydi). iPhone'da har
+          rutinaning vaqti eslatiladi, Android'da faqat qo'lni tayyorlash kerak bo'lgan o'lchov (lib/routine-notice.ts) */}
+      <WatchNotifyCard active={routines.some((r) => r.enabled && (Platform.OS === "ios" || hasNotice(r.key)))} />
 
       {routines.length === 0 ? (
         <CusCard>

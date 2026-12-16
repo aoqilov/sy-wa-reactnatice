@@ -28,7 +28,8 @@ const CHANNEL_ID = "routine-notice";
 const NOTIFICATION_ID = "routine-notice";
 /**
  * Soatga yuboriladigan xabar turi. E500'da "custom" (APP_CUSTOM_MSG) ko'rinmadi (2026-12-08 sinov), shuning uchun
- * hujjatlashtirilgan OTHER: native uni yuborishdan oldin soatdagi "boshqa xabarlar" kalitini o'zi yoqadi.
+ * hujjatlashtirilgan OTHER. Soatdagi "Boshqa ilovalar" kaliti yoqiq bo'lishi kerak: o'chiq bo'lsa Rejam sahifasi
+ * ogohlantiradi (components/watch-notify-card.tsx).
  */
 const WATCH_VARIANT: NotifyVariant = "other";
 

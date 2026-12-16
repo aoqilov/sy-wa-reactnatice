@@ -15,9 +15,9 @@ import {
 } from "@/shared/watch/notify-switches";
 import { useWatchConnection } from "@/shared/watch/watch-connection";
 
-// Rejam → Rutinalar (faqat iPhone): rutina eslatmasi soatga iPhone orqali, soatdagi "Boshqa ilovalar" kaliti bilan boradi.
-// Ilova uni o'zi yoqadi (features/watch/hooks/use-notify-defaults.ts); soat rad etsa yoki foydalanuvchi o'chirib qo'ysa,
-// shu karta chiqadi. Kalit yoqiq yoki holati noma'lum bo'lsa ko'rinmaydi.
+// Rejam → Rutinalar: rutina eslatmasi soatda "Boshqa ilovalar" kaliti bilan chiqadi (iPhone'da iPhone, Android'da ilova
+// uzatadi). Ilova kalitni o'zi yoqmaydi (uni foydalanuvchi soatda o'chirgan bo'lishi mumkin) va "Bildirishnomalar"
+// kartasida u yo'q: o'chiq bo'lsa shu karta chiqadi. Kalit yoqiq yoki holati noma'lum bo'lsa ko'rinmaydi.
 export function WatchNotifyCard({ active }: { active: boolean }) {
   const t = useT();
   const warning = useThemeColor("warning", "#E58A00");
@@ -25,7 +25,6 @@ export function WatchNotifyCard({ active }: { active: boolean }) {
   // Soatsiz dev (web): namuna ma'lumot bilan (notify-switches.ts → DEMO_STATES).
   const connected = status === "ready" || watchDemo();
   const s = useNotifySwitches();
-  // Android'da rutina eslatmasini ilova soatga o'zi yuboradi va kalitni o'zi yoqadi (WatchController.kt sendNotification).
   const supported = notifySwitchesSupported();
   const known = s.states[OTHER_KEY];
 

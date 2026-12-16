@@ -21,6 +21,7 @@ import com.veepoo.protocol.VPOperateManager
 import com.veepoo.protocol.listener.base.IABleConnectStatusListener
 import com.veepoo.protocol.listener.base.IBleWriteResponse
 import com.veepoo.protocol.listener.base.IConnectResponse
+import com.veepoo.protocol.listener.base.IBleNotifyResponse
 import com.veepoo.protocol.listener.base.INotifyResponse
 import com.veepoo.protocol.listener.data.IAllSetDataListener
 import com.veepoo.protocol.listener.data.IAutoMeasureSettingDataListener
@@ -133,6 +134,7 @@ import com.veepoo.protocol.model.datas.SkinConductanceManualData
 import com.veepoo.protocol.model.enums.DeviceManualDataType
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.inuker.bluetooth.library.connect.response.BleNotifyResponse
 import com.inuker.bluetooth.library.jieli.dial.JLWatchFaceManager
 import com.inuker.bluetooth.library.jieli.dial.JLWatchHolder
@@ -512,6 +514,7 @@ class WatchController private constructor(context: Context) {
 
   private fun authenticate(token: Int) = safe("confirmDevicePwd") {
     emitConn("authenticating")
+    socialStates.clear() // bildirishnoma kalitlari shu ulanishda soatdan yangidan keladi
     manager.confirmDevicePwd(
       writer("confirmDevicePwd"),
       object : IPwdDataListener {
@@ -601,6 +604,7 @@ class WatchController private constructor(context: Context) {
 
   private fun markReady() {
     if (ready) return
+    readyAt = SystemClock.elapsedRealtime()
     ready = true
     jlAuthed = false // yangi ulanish: Jieli autentifikatsiyasi qaytadan
     phoneListenerSet = false // qo'ng'iroq tugmalari tinglovchisi ham qaytadan o'rnatiladi
@@ -609,8 +613,9 @@ class WatchController private constructor(context: Context) {
     if (callBridge.enabled) ensurePhoneListener()
     emitConn("ready")
     rememberKeepAlive()
+    callAudioSynced = false
     mediaOffSent = false
-    mainHandler.postDelayed({ keepMediaOnPhone() }, BT_MEDIA_DELAY_MS)
+    mainHandler.postDelayed({ syncCallAudio() }, BT_MEDIA_DELAY_MS)
   }
 
   private fun registerStatusListener() {
@@ -1621,14 +1626,151 @@ class WatchController private constructor(context: Context) {
   // ---------------------------------------------------------------- bildirishnoma (7.2)
 
   private fun socialListener(): ISocialMsgDataListener = object : ISocialMsgDataListener {
-    override fun onSocialMsgSupportDataChange(data: FunctionSocailMsgData?) = onSocial(data)
-    override fun onSocialMsgSupportDataChange2(data: FunctionSocailMsgData?) = onSocial(data)
+    override fun onSocialMsgSupportDataChange(data: FunctionSocailMsgData?) = onSocial(data, second = false)
+    override fun onSocialMsgSupportDataChange2(data: FunctionSocailMsgData?) = onSocial(data, second = true)
   }
 
-  private fun onSocial(data: FunctionSocailMsgData?) {
+  private fun onSocial(data: FunctionSocailMsgData?, second: Boolean) {
     if (data == null) return
     lastSocial = data
+    // Har paketdan faqat o'z maydonlari olinadi: ikkinchi paket obyektidagi birinchi paket maydonlari (va aksincha)
+    // standart qiymatda bo'lishi mumkin.
+    for (key in if (second) SOCIAL_PACKET2 else SOCIAL_PACKET1) {
+      val status = SOCIAL_FIELDS[key]?.get?.invoke(data) ?: continue
+      if (status != EFunctionStatus.UNKONW) socialStates[key] = status
+    }
     emitData("socialSwitch", "other" to data.other?.name, "phone" to data.phone?.name, "sms" to data.msg?.name)
+    // Ikkinchi paket kelsa javob to'liq; kelmasa (soat 17 tadan kam turni qo'llaydi) biroz kutib yakunlaymiz.
+    if (notifyRead != null || notifySets.isNotEmpty()) {
+      mainHandler.removeCallbacks(notifySettle)
+      mainHandler.postDelayed(notifySettle, if (second) 0L else SOCIAL_PACKET2_WAIT_MS)
+    }
+  }
+
+  // ---------------------------------------------------------------- soatdagi bildirishnoma kalitlari
+  //
+  // "Bildirishnomalar" kartasi: soatdagi Settings → Notifications. iPhone bilan bir xil JS API (readNotifySwitches /
+  // setNotifySwitch, hodisa "notifySwitches"). SDK hamma kalitni bitta obyektda (FunctionSocailMsgData) o'qiydi va yozadi;
+  // holat soat ulanganda (parol tekshiruvi) o'zi ham keladi. Ikkinchi paket (TikTok, Telegram, ...) alohida javobda keladi.
+  // Android telefon bildirishnomalarni soatga o'zi uzatmaydi: Telegram, WhatsApp va Instagram'nikini WatchNotifyListener o'qib,
+  // [forwardNotification] orqali yuboradi (kaliti yoqiq bo'lsa).
+
+  /** Soatdan kelgan kalit holatlari (JS kaliti → holat), ikki paket birlashtirilgan. Har ulanishda yangidan. */
+  private val socialStates = ConcurrentHashMap<String, EFunctionStatus>()
+  @Volatile private var notifyRead: List<String>? = null
+  /** Yozilgan, javobi kutilayotgan kalitlar (kalit → kerakli holat). */
+  private val notifySets = ConcurrentHashMap<String, EFunctionStatus>()
+  /** Yozish javobida hali eski holat turgani uchun qayta o'qilayotgan kalitlar. */
+  private val notifyRechecks: MutableSet<String> = ConcurrentHashMap.newKeySet()
+  private val notifySettle = Runnable { settleNotify() }
+
+  /** Javob kelgach (yoki kutish tugagach) o'qish/yozish natijasini JS'ga beradi. */
+  private fun settleNotify() {
+    mainHandler.removeCallbacks(notifySettle)
+    notifyRead?.let { keys ->
+      notifyRead = null
+      if (socialStates.isEmpty()) {
+        emitData("notifySwitches", "op" to "readFailed")
+      } else {
+        for (key in keys) emitData("notifySwitches", "op" to "item", "key" to key, "state" to (socialStates[key]?.name ?: "UNSUPPORT"))
+        emitData("notifySwitches", "op" to "read")
+      }
+    }
+    var recheck = false
+    for ((key, want) in notifySets.entries.toList()) {
+      val now = socialStates[key]
+      // Yozish javobi eski holat bilan kelishi mumkin: xato deyishdan oldin soatdan bir marta qayta o'qiymiz.
+      if (now != want && ready && notifyRechecks.add(key)) {
+        recheck = true
+        continue
+      }
+      notifySets.remove(key)
+      notifyRechecks.remove(key)
+      emitData("notifySwitches", "op" to (if (now == want) "set" else "setFailed"), "key" to key, "state" to now?.name)
+    }
+    if (recheck) readSocial()
+  }
+
+  private fun readSocial() = safe("readSocialMsg") {
+    mainHandler.removeCallbacks(notifySettle)
+    mainHandler.postDelayed(notifySettle, SOCIAL_REPLY_WAIT_MS) // javob kelmasa bor holat bilan
+    manager.readSocialMsg(writer("readSocialMsg"), socialListener())
+  }
+
+  /**
+   * Yozish uchun obyekt: SDK keshi, yo'q bo'lsa oxirgi javob. SDK hamma kalitni birga yozadi, shuning uchun hamma maydon
+   * soatdan kelgan oxirgi holat (va hali tasdiqlanmagan yozuvlar) bilan to'ldiriladi: boshqa kalitlar o'zgarmaydi.
+   */
+  private fun socialData(): FunctionSocailMsgData? {
+    val data = manager.functionSocailMsgData ?: lastSocial ?: return null
+    for ((key, field) in SOCIAL_FIELDS) {
+      (notifySets[key] ?: socialStates[key])?.let { field.set(data, it) }
+    }
+    return data
+  }
+
+  /** Hodisa "notifySwitches": har kalit uchun {op: "item", key, state}, so'ng {op: "read"} (yoki {op: "readFailed"}). */
+  fun readNotifySwitches(keys: List<String>) = safe("readNotifySwitches") {
+    if (!requireReady("readNotifySwitches")) {
+      emitData("notifySwitches", "op" to "readFailed")
+      return@safe
+    }
+    notifyRead = keys
+    readSocial()
+  }
+
+  /** Bitta kalit. Hodisa "notifySwitches" {op: "set" | "setFailed", key, state}. */
+  fun setNotifySwitch(key: String, on: Boolean) = safe("setNotifySwitch") {
+    val field = SOCIAL_FIELDS[key]
+    val state = socialStates[key]
+    val data = if (ready) socialData() else null
+    // Holati soatdan kelmagan kalit ham yozilmaydi: SDK'ga boshqa kalitlarning noma'lum holati ketib qolardi.
+    if (field == null || data == null || state == null || state == EFunctionStatus.UNSUPPORT) {
+      emitData("notifySwitches", "op" to "setFailed", "key" to key, "state" to state?.name)
+      return@safe
+    }
+    val want = if (on) EFunctionStatus.SUPPORT_OPEN else EFunctionStatus.SUPPORT_CLOSE
+    field.set(data, want)
+    notifySets[key] = want
+    notifyRechecks.remove(key)
+    mainHandler.removeCallbacks(notifySettle)
+    mainHandler.postDelayed(notifySettle, SOCIAL_REPLY_WAIT_MS)
+    manager.settingSocialMsg(writer("settingSocialMsg"), socialListener(), data)
+  }
+
+  /** Uzatiladigan keyingi bildirishnoma vaqti (elapsedRealtime). Faqat asosiy oqimda. */
+  private var nextForwardAt = 0L
+  /** Soat tayyor bo'lgan vaqt (elapsedRealtime). */
+  @Volatile private var readyAt = 0L
+
+  /**
+   * Telefonda chiqqan bildirishnoma (WatchNotifyListener) soatga. [app] — kartadagi kalit ([FORWARD_KINDS]); o'chiq bo'lsa
+   * yuborilmaydi. Bir paytda kelganlari orasida [FORWARD_GAP_MS] qoldiriladi: soat har birini ko'rsatib ulgursin. Matn JS'ga
+   * va jurnalga yozilmaydi.
+   */
+  fun forwardNotification(app: String, title: String, body: String) {
+    if (!ready) return
+    // Ulanishdan keyin kalit holatlari bir necha soniyada keladi (Telegram ikkinchi paketda): kaliti o'chiq ilovaning xabari
+    // shu orada ketib qolmasin.
+    val wait = if (socialStates.containsKey(app)) 0L else readyAt + SOCIAL_REPLY_WAIT_MS - SystemClock.elapsedRealtime()
+    mainHandler.postDelayed({ queueForward(app, title, body) }, maxOf(0L, wait))
+  }
+
+  private fun queueForward(app: String, title: String, body: String) {
+    // Holati kutishdan keyin ham kelmagan bo'lsa yuboriladi: soatning o'zi ham shu kalit bilan saralaydi.
+    val state = socialStates[app]
+    if (!ready || state == EFunctionStatus.SUPPORT_CLOSE || state == EFunctionStatus.UNSUPPORT) return
+    val now = SystemClock.elapsedRealtime()
+    val at = maxOf(now, nextForwardAt)
+    nextForwardAt = at + FORWARD_GAP_MS
+    mainHandler.postDelayed({ sendForwarded(app, title, body) }, at - now)
+  }
+
+  private fun sendForwarded(app: String, title: String, body: String) = safe("forwardNotification") {
+    val kind = FORWARD_KINDS[app]
+    if (!ready || kind == null) return@safe
+    manager.sendSocialMsgContent(writer("forwardNotification"), ContentSocailSetting(kind, title, body))
+    emitData("notifyForwarded", "app" to app)
   }
 
   fun readNotificationSwitches() = safe("readNotificationSwitches") {
@@ -1656,21 +1798,8 @@ class WatchController private constructor(context: Context) {
   fun sendNotification(title: String, body: String, variant: String) = safe("sendNotification") {
     if (!requireReady("sendNotification")) return@safe
     val kind = if (variant == "other") ESocailMsg.OTHER else ESocailMsg.APP_CUSTOM_MSG
-    // OTHER faqat soatdagi "boshqa xabarlar" kaliti yoqiq bo'lsa ko'rinadi. Kalit holati ulanishda (confirmDevicePwd)
-    // o'qilgan: o'chiq bo'lsa, avval yoqamiz va xabarni biroz keyin yuboramiz (soat sozlamani qabul qilib ulgursin).
-    // Ilova boshqa ilovalarning xabarlarini soatga uzatmaydi, shuning uchun bu kalit faqat bizning xabarlarga ta'sir qiladi.
-    val data = lastSocial ?: manager.functionSocailMsgData
-    if (kind == ESocailMsg.OTHER && data != null && data.other == EFunctionStatus.SUPPORT_CLOSE) {
-      data.other = EFunctionStatus.SUPPORT_OPEN
-      manager.settingSocialMsg(writer("settingSocialMsg"), socialListener(), data)
-      mainHandler.postDelayed({ sendContent(kind, title, body) }, SOCIAL_SWITCH_DELAY_MS)
-      return@safe
-    }
-    sendContent(kind, title, body)
-  }
-
-  private fun sendContent(kind: ESocailMsg, title: String, body: String) = safe("sendSocialMsgContent") {
-    if (!requireReady("sendNotification")) return@safe
+    // OTHER faqat soatdagi "Boshqa ilovalar" kaliti yoqiq bo'lsa ko'rinadi. Kalitni o'zimiz yoqmaymiz: foydalanuvchi uni
+    // soatda o'chirgan bo'lishi mumkin. O'chiq bo'lsa Rejam sahifasi ogohlantiradi (watch-notify-card.tsx).
     manager.sendSocialMsgContent(writer("sendSocialMsgContent"), ContentSocailSetting(kind, title, body))
     emitData("notifySent", "variant" to kind.name, "title" to title, "body" to body)
   }
@@ -1683,9 +1812,9 @@ class WatchController private constructor(context: Context) {
   //
   // SDK soatning klassik Bluetooth'iga o'zi ulanadi (setAutoConnectBTBySdk, standart qiymati true) va bunda telefonni
   // soatga qo'ng'iroq (HFP) bilan birga media (A2DP) profili orqali ham ulaydi (AAR: "connectDeviceA2dp"): natijada
-  // musiqa soat dinamigidan chiqadi. Foydalanuvchi qarori (2026-12-08): qo'ng'iroq soatda, musiqa telefonda.
-  // Shuning uchun har ulanishda media kaliti o'chiriladi, agar foydalanuvchi uni ilovadan yoqmagan bo'lsa
-  // (KEY_MEDIA_ON_WATCH; ilovadagi "Soat dinamigi" kartasi).
+  // musiqa soat dinamigidan chiqadi. Foydalanuvchi qarori (2026-12-16): audio aloqa faqat qo'ng'iroq uchun va faqat
+  // "Bildirishnomalar" kartasidagi "Qo'ng'iroqlar" yoqiq bo'lsa; musiqa doim telefonda. Har ulanishda va kalit bosilganda
+  // "BT звонок" shu kalitga moslanadi, "Медиа-аудио" o'chiriladi.
   //
   // Baytlar (AAR'dan; iOS'da BtAudioChannel.swift xuddi shularni o'zi yozadi):
   // - yozish (setBTStatus): [0xBD, 1, btOpen ? (autoCon ? 1 : 2) : 0, audio, p4 ? 2 : 1]; o'qish: [0xBD, 2];
@@ -1694,9 +1823,19 @@ class WatchController private constructor(context: Context) {
   // setBTStatus'ga btOpen va autoCon bir xil qiymat bilan beriladi: qo'ng'iroq yoqilsa avto-ulanish ham yoqiq bo'ladi.
   // 4-parametrga SDK'ning o'zi ham doim false beradi.
 
+  /** Shu ulanishda "BT звонок" kalitga moslandi / media o'chirildi: bir martadan, soatning o'zida keyin qilingan o'zgarishga
+   * qarshi kurashmaymiz. */
+  @Volatile private var callAudioSynced = false
   @Volatile private var mediaOffSent = false
 
-  private fun mediaOnWatch(): Boolean = prefs.getBoolean(KEY_MEDIA_ON_WATCH, false)
+  /** "Qo'ng'iroqlar" yoqiqmi: ilovadagi uzatish ham, soatdagi "Phone" kaliti ham (kartada ham shunday ko'rinadi). */
+  private fun callsOn(): Boolean = callBridge.enabled && socialStates["call"] != EFunctionStatus.SUPPORT_CLOSE
+
+  /** Qo'ng'iroqda soat orqali gaplashish [calls] ga qarab, musiqa telefonda. Hodisa "btInfo" {op: "set"}. */
+  private fun writeCallAudio(calls: Boolean) = safe("setBTStatus") {
+    mediaOffSent = true
+    manager.setBTStatus(calls, calls, false, false, writer("setBTStatus"))
+  }
 
   private fun btInfoListener(): IDeviceBTInfoListener = object : IDeviceBTInfoListener {
     override fun onDeviceBTFunctionNotSupport() {
@@ -1731,13 +1870,19 @@ class WatchController private constructor(context: Context) {
       "media" to info.isAudioOpen,
       "paired" to info.isHavePairInfo,
     )
-    // Bir ulanishda bir marta: foydalanuvchi soatning o'zida media'ni qayta yoqsa, unga qarshi kurashmaymiz.
-    if (!ready || !info.isBTOpen || !info.isAudioOpen || mediaOffSent || mediaOnWatch()) return
-    mediaOffSent = true
-    safe("setBTStatus") { manager.setBTStatus(true, true, false, false, writer("setBTStatus")) }
+    if (!ready) return
+    val calls = callsOn()
+    val mismatch = !callAudioSynced && info.isBTOpen != calls
+    callAudioSynced = true
+    if (mismatch) {
+      writeCallAudio(calls)
+    } else if (info.isBTOpen && info.isAudioOpen && !mediaOffSent) {
+      writeCallAudio(true)
+    }
   }
 
-  private fun keepMediaOnPhone() = safe("readBTInfo") {
+  /** Ulangandan keyin: holat o'qiladi, javobda [onBtInfo] audio aloqani moslaydi. */
+  private fun syncCallAudio() = safe("readBTInfo") {
     if (!ready) return@safe
     manager.readBTInfo(writer("readBTInfo"), btInfoListener())
   }
@@ -1748,16 +1893,32 @@ class WatchController private constructor(context: Context) {
     manager.readBTInfo(writer("readBTInfo"), btInfoListener())
   }
 
-  /**
-   * [call] — qo'ng'iroqda soat orqali gaplashish ("BT звонок"), [media] — musiqa soat dinamigidan ("Медиа-аудио").
-   * Musiqa tanlovi saqlanadi: o'chiq bo'lsa, soat har ulanganda media kaliti o'chiriladi. Hodisa "btInfo" {op: "set"}.
-   */
-  fun setBtSwitches(call: Boolean, media: Boolean) = safe("setBTStatus") {
-    if (!requireReady("setBtSwitches")) return@safe
-    prefs.edit().putBoolean(KEY_MEDIA_ON_WATCH, media).apply()
-    mediaOffSent = true // shu ulanishda avtomatik o'chirish foydalanuvchi tanlovini qaytarmasin
-    manager.registerBTInfoListener(btInfoListener())
-    manager.setBTStatus(call, call, media, false, writer("setBTStatus"))
+  // ---------------------------------------------------------------- xom kadrlar (diagnostika)
+  //
+  // Soatdagi "Входящий звонок" (tebranish / tebranish + ovoz / ovozsiz) uchun SDK'da komanda yo'q. Sinov paneli har rejimda
+  // ma'lum sozlamalarni o'qib, xom javoblarini solishtiradi va shu rejimga tegishli baytni topadi (raw-probe.ts).
+
+  @Volatile private var rawLog = false
+
+  /** SDK har kadrni avval shu tinglovchiga beradi, keyin o'zi odatdagidek ishlaydi. */
+  private val rawListener = object : IBleNotifyResponse() {
+    override fun onNotify(service: UUID?, character: UUID?, value: ByteArray?) {
+      if (rawLog && value != null) emitData("raw", "hex" to value.joinToString("") { "%02x".format(it) })
+    }
+
+    override fun onResponse(code: Int) = Unit
+  }
+
+  /** Soatdan kelgan xom kadrlarni JS'ga berish. Hodisa "raw" {hex}. Faqat sinov paneli yoqadi. */
+  fun setRawLog(on: Boolean) = safe("setRawLog") {
+    rawLog = on
+    if (on) manager.listenDeviceCallbackData(rawListener)
+  }
+
+  /** Xom kadr yozish (SDK'ning o'z kanaliga). Sinov paneli faqat o'qish so'rovlarini yuboradi. */
+  fun sendRaw(hex: String) = safe("sendRaw") {
+    if (!requireReady("sendRaw")) return@safe
+    manager.sendCustomCMD(hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
   }
 
   // ---------------------------------------------------------------- qo'ng'iroq (sinov bosqichi)
@@ -1792,19 +1953,18 @@ class WatchController private constructor(context: Context) {
     phoneListenerSet = true
   }
 
-  /** "Soat" sahifasidagi kalit: haqiqiy qo'ng'iroqlarni soatga uzatish. Soatdagi qo'ng'iroq kalitini ham yoqadi. */
+  /**
+   * "Bildirishnomalar" kartasidagi "Qo'ng'iroqlar": haqiqiy qo'ng'iroqlarni soatga uzatish. Soatning o'zidagi "Phone"
+   * kalitini JS shundan keyin [setNotifySwitch] ("call") bilan yozadi: o'chirilganda soat boshqa manbadan (masalan, G Band
+   * ilovasi) kelgan qo'ng'iroq xabarini ham ko'rsatmaydi. Soat orqali gaplashish (audio aloqa) ham shu kalit bilan.
+   */
   fun setCallForwarding(on: Boolean) = safe("setCallForwarding") {
     callBridge.setEnabled(on)
     if (!ready) return@safe
     if (on) ensurePhoneListener()
-    // Soatning o'zidagi "qo'ng'iroq eslatmasi" kaliti ham ilovadagi kalitga moslanadi: o'chirilganda soat boshqa
-    // manbadan (masalan, G Band ilovasi) kelgan qo'ng'iroq xabarini ham ko'rsatmaydi.
-    val want = if (on) EFunctionStatus.SUPPORT_OPEN else EFunctionStatus.SUPPORT_CLOSE
-    val data = lastSocial ?: manager.functionSocailMsgData
-    if (data != null && data.phone != want && data.phone != EFunctionStatus.UNSUPPORT) {
-      data.phone = want
-      manager.settingSocialMsg(writer("settingSocialMsg"), socialListener(), data)
-    }
+    callAudioSynced = true
+    manager.registerBTInfoListener(btInfoListener())
+    writeCallAudio(on)
   }
 
   /** Kalit holati va ruxsatlar (sinxron: sahifa ochilganda o'qiladi). */
@@ -2505,8 +2665,7 @@ class WatchController private constructor(context: Context) {
     private const val DEFAULT_PASSWORD = "0000"
     private const val ECG_GAIN = 20 // EcgUtil kuchaytirishi (vendor demo qiymati)
     private const val DISCONNECT_ALL_WAIT_MS = 4_000L // "hamma soatlarni uzish": tizim aloqalarni yopishini kutish
-    private const val BT_MEDIA_DELAY_MS = 2_000L // ulanishdagi dastlabki buyruqlardan keyin media kalitini tekshirish
-    private const val SOCIAL_SWITCH_DELAY_MS = 600L // "boshqa xabarlar" kaliti yoqilgach, xabar yuborishdan oldin
+    private const val BT_MEDIA_DELAY_MS = 2_000L // ulanishdagi dastlabki buyruqlardan keyin audio aloqani moslash
     private const val JL_ERR_VERSION_NOT_MATCH = 16896 // Jieli WatchError: "File information does not match"
     /** History sinxroni: JS'dagi tur nomi → SDK turi. */
     private val MANUAL_TYPES = mapOf(
@@ -2525,7 +2684,6 @@ class WatchController private constructor(context: Context) {
     // Fonda ulanib turish
     private const val PREFS_NAME = "veepoo_watch"
     private const val KEY_KEEP_ID = "keep_alive_id"
-    private const val KEY_MEDIA_ON_WATCH = "bt_media_on_watch" // "Soat dinamigi" kartasidagi musiqa kaliti
     private val RECONNECT_DELAYS_MS = longArrayOf(5_000L, 15_000L, 60_000L, 120_000L, 300_000L)
     private const val RECONNECT_TIMEOUT_MS = 40_000L // bitta qayta ulanish urinishi shundan uzoq cho'zilmasin
     private const val INIT_RECONNECT_DELAY_MS = 500L
@@ -2569,6 +2727,48 @@ class WatchController private constructor(context: Context) {
       "unit.stress" to "/ 100",
     )
 
+    private const val FORWARD_GAP_MS = 1_500L // ketma-ket uzatiladigan telefon bildirishnomalari orasida
+    private const val SOCIAL_PACKET2_WAIT_MS = 1_200L // birinchi paketdan keyin ikkinchisini kutish
+    private const val SOCIAL_REPLY_WAIT_MS = 5_000L // soat umuman javob bermasa
+
+    /** JS kaliti → FunctionSocailMsgData maydoni (iOS'dagi nomlar bilan bir xil: WatchController.swift notifyTypes). */
+    private val SOCIAL_FIELDS: Map<String, SocialField> = mapOf(
+      "call" to SocialField({ it.phone }, { d, s -> d.phone = s }),
+      "sms" to SocialField({ it.msg }, { d, s -> d.msg = s }),
+      "wechat" to SocialField({ it.wechat }, { d, s -> d.wechat = s }),
+      "qq" to SocialField({ it.qq }, { d, s -> d.qq = s }),
+      "sina" to SocialField({ it.sina }, { d, s -> d.sina = s }),
+      "facebook" to SocialField({ it.facebook }, { d, s -> d.facebook = s }),
+      "x" to SocialField({ it.twitter }, { d, s -> d.twitter = s }),
+      "flickr" to SocialField({ it.flickr }, { d, s -> d.flickr = s }),
+      "linkedin" to SocialField({ it.linkin }, { d, s -> d.linkin = s }),
+      "whatsapp" to SocialField({ it.whats }, { d, s -> d.whats = s }),
+      "line" to SocialField({ it.line }, { d, s -> d.line = s }),
+      "instagram" to SocialField({ it.instagram }, { d, s -> d.instagram = s }),
+      "snapchat" to SocialField({ it.snapchat }, { d, s -> d.snapchat = s }),
+      "skype" to SocialField({ it.skype }, { d, s -> d.skype = s }),
+      "gmail" to SocialField({ it.gmail }, { d, s -> d.gmail = s }),
+      "dingtalk" to SocialField({ it.dingding }, { d, s -> d.dingding = s }),
+      "wechatWork" to SocialField({ it.wxWork }, { d, s -> d.wxWork = s }),
+      "other" to SocialField({ it.other }, { d, s -> d.other = s }),
+      "tiktok" to SocialField({ it.tikTok }, { d, s -> d.tikTok = s }),
+      "telegram" to SocialField({ it.telegram }, { d, s -> d.telegram = s }),
+      "connected2" to SocialField({ it.connected2_me }, { d, s -> d.connected2_me = s }),
+      "kakaotalk" to SocialField({ it.kakaoTalk }, { d, s -> d.kakaoTalk = s }),
+      "messenger" to SocialField({ it.messenger }, { d, s -> d.messenger = s }),
+      "zalo" to SocialField({ it.zalo }, { d, s -> d.zalo = s }),
+      "viber" to SocialField({ it.viber }, { d, s -> d.viber = s }),
+    )
+    /** SDK hujjati: birinchi paket — 17 tur va "boshqa", ikkinchisi — qolganlari (soat qo'llasa). */
+    private val SOCIAL_PACKET2 = setOf("tiktok", "telegram", "connected2", "kakaotalk", "messenger", "zalo", "viber")
+    private val SOCIAL_PACKET1 = SOCIAL_FIELDS.keys - SOCIAL_PACKET2
+    /** Uzatiladigan ilovalar (WatchNotifyListener) soatga shu turda boradi: ekranda o'z belgisi bilan chiqadi. */
+    private val FORWARD_KINDS = mapOf(
+      "telegram" to ESocailMsg.TELEGRAM,
+      "whatsapp" to ESocailMsg.WHATS,
+      "instagram" to ESocailMsg.INSTAGRAM,
+    )
+
     @Volatile private var instance: WatchController? = null
 
     /** Jarayon uchun yagona controller: Expo moduli ham, foreground servis ham shu bilan ishlaydi. */
@@ -2576,5 +2776,14 @@ class WatchController private constructor(context: Context) {
       instance ?: synchronized(this) {
         instance ?: WatchController(context).also { instance = it }
       }
+
+    /** Bor controller (yaratmaydi): bildirishnoma tinglovchisi soat ulanmagan bo'lsa ulanishni boshlab yubormasin. */
+    fun current(): WatchController? = instance
   }
 }
+
+/** FunctionSocailMsgData'ning bitta maydoni (soatdagi bitta bildirishnoma kaliti). */
+private class SocialField(
+  val get: (FunctionSocailMsgData) -> EFunctionStatus?,
+  val set: (FunctionSocailMsgData, EFunctionStatus) -> Unit,
+)

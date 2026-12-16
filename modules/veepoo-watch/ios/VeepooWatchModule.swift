@@ -112,16 +112,12 @@ public final class VeepooWatchModule: Module {
     // Soatdagi bildirishnoma kalitlari (qo'ng'iroq, SMS, Telegram ..., boshqa ilovalar): hodisa "notifySwitches"
     Function("readNotifySwitches") { (keys: [String]) in self.run { $0.readNotifySwitches(keys: keys) } }
     Function("setNotifySwitch") { (key: String, on: Bool) in self.run { $0.setNotifySwitch(key: key, on: on) } }
-    Function("setNotifySwitches") { (on: [String], off: [String]) in
-      self.run { $0.setNotifySwitches(on: on, off: off) }
-    }
     Function("sendIncomingCall") { (name: String, number: String) in
       self.run { $0.emitData("callSent", ["name": name, "number": number, "unsupported": true]) }
     }
     Function("endIncomingCall") { self.run { $0.emitData("callEnded", ["unsupported": true]) } }
     // Soatning klassik Bluetooth'i: qo'ng'iroqda soat orqali gaplashish va musiqa soat dinamigidan (BtAudioChannel)
     Function("readBtInfo") { self.run { $0.readBtInfo() } }
-    Function("setBtSwitches") { (call: Bool, media: Bool) in self.run { $0.setBtSwitches(call: call, media: media) } }
     // Qo'ng'iroqlarni uzatish faqat Android'da (CallBridge). call-forward.ts bu holatni ko'rib, bo'limni yashiradi.
     Function("setCallForwarding") { (on: Bool) in _ = on }
     Function("getCallForwardStatus") { () -> [String: Bool] in

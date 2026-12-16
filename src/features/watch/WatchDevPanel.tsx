@@ -9,6 +9,8 @@ import { clearWatchLog, logWatch, useWatchLog } from "@/shared/watch/watch-log";
 
 import watchModule, { AutoMeasureType, type ScanEvent } from "../../../modules/veepoo-watch";
 
+import { CallRingProbe } from "./components/call-ring-probe";
+
 // VAQTINCHALIK: docs/watch-integration-plan.md, 1-bosqich (go/no-go sinovi). 4-bosqichda haqiqiy
 // skan/ulanish ekrani bilan almashtiriladi va bu fayl o'chiriladi. Shuning uchun matnlar i18n'siz.
 // Jurnal umumiy (shared/watch/watch-log.ts): Home'dagi o'lchovlarning kadrlari ham shu yerda ko'rinadi.
@@ -151,6 +153,8 @@ function WatchDevPanelInner({ watch }: { watch: WatchModule }) {
         <CusButton title="Test: kiruvchi qo'ng'iroq" size="sm" disabled={!ready} onPress={() => run("sendIncomingCall", () => VeepooWatch.sendIncomingCall("Synapse Test", "+998901234567"))} />
         <CusButton title="Qo'ng'iroq tugadi" size="sm" variant="outline" disabled={!ready} onPress={() => run("endIncomingCall", () => VeepooWatch.endIncomingCall())} />
       </View>
+
+      <CallRingProbe ready={ready} />
 
       <CusText variant="heading" className="mt-2">
         {"Avto-o'lchash"}

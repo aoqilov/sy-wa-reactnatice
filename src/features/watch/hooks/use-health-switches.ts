@@ -21,10 +21,10 @@ export type HealthKey = (typeof HEALTH_KEYS)[number];
 /** Soat qo'llamaydigan (yoki holati noma'lum) kalit ro'yxatda bo'lmaydi. */
 export type HealthValues = Partial<Record<HealthKey, boolean>>;
 
-/** iOS kalitlarni ketma-ket o'qiydi (javob bermagani 4 s kutiladi), Android — bitta javobda. */
+/** iOS kalitlarni ketma-ket o'qiydi (javobsizida READ_WAIT keladi va kutish boshidan boshlanadi), Android — bitta javobda. */
 const READ_TIMEOUT_MS = Platform.OS === "ios" ? 40_000 : 8_000;
 /** Yozishga javob shuncha vaqtda kelmasa ham, haqiqiy holatni qayta o'qib ko'ramiz. */
-const SET_REPLY_MS = 5_000;
+const SET_REPLY_MS = Platform.OS === "ios" ? 9_000 : 5_000;
 
 const DEMO_VALUES: HealthValues = {
   heartRate: true,
@@ -72,19 +72,26 @@ export function useHealthSwitches() {
     setFailed(!ok);
   }, []);
 
-  const requestRead = useCallback(() => {
+  const readEnded = useCallback(() => {
     clearTimeout(readTimer.current);
-    readTimer.current = setTimeout(() => {
-      if (pending.current) settle(false);
-      else setReadFailed(true);
-    }, READ_TIMEOUT_MS);
+    if (pending.current) settle(false);
+    else setReadFailed(true);
+  }, [settle]);
+
+  const waitRead = useCallback(() => {
+    clearTimeout(readTimer.current);
+    readTimer.current = setTimeout(readEnded, READ_TIMEOUT_MS);
+  }, [readEnded]);
+
+  const requestRead = useCallback(() => {
+    waitRead();
     if (watchDemo()) return;
     try {
       watchModule?.readAutoSwitches();
     } catch {
       // javob kelmaydi: taymer "o'qilmadi" ni ko'rsatadi
     }
-  }, [settle]);
+  }, [waitRead]);
 
   useEffect(() => {
     if (!healthSwitchesSupported()) return;
@@ -114,6 +121,15 @@ export function useHealthSwitches() {
         if (p) settle(next[p.key] === p.on);
         return;
       }
+      if (Platform.OS === "ios" && e.status === "READ_WAIT") {
+        // Soat kunlik ma'lumotni uzatyapti (2 daqiqagacha), kalitlar shundan keyin o'qiladi.
+        waitRead();
+        return;
+      }
+      if (Platform.OS === "ios" && e.status === "READ_FAIL") {
+        readEnded();
+        return;
+      }
       if (!p) return;
       if (Platform.OS === "ios") {
         // iOS yozilgan kalitning yangi holatini o'zi qaytaradi.
@@ -131,7 +147,7 @@ export function useHealthSwitches() {
       clearTimeout(readTimer.current);
       clearTimeout(setTimer.current);
     };
-  }, [requestRead, settle]);
+  }, [readEnded, requestRead, settle, waitRead]);
 
   const toggle = (key: HealthKey, on: boolean) => {
     if (pending.current) return;

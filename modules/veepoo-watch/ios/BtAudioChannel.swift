@@ -13,31 +13,37 @@ import Foundation
  *   0 qo'llanmaydi; natija 1 — muvaffaqiyat; holat 0 uzilgan, 1 ulangan, 2 ulanishni kutyapti.
  * JS'ga Android bilan bir xil "btInfo" hodisasi ketadi.
  *
- * Foydalanuvchi qarori (2026-12-08): qo'ng'iroq soatda, musiqa telefonda. Android'dagi kabi har ulanishda media
- * kaliti o'chiriladi, agar foydalanuvchi uni ilovadan yoqmagan bo'lsa.
+ * Foydalanuvchi qarori (2026-12-16): audio aloqa faqat qo'ng'iroq uchun va faqat "Bildirishnomalar" kartasidagi
+ * "Qo'ng'iroqlar" (soatdagi "Phone") yoqiq bo'lsa; musiqa doim telefonda. Android'dagi kabi har ulanishda va kalit
+ * bosilganda "BT звонок" shu kalitga moslanadi, "Медиа-аудио" o'chiriladi.
  *
  * Sinalmagan: birinchi sinovda jurnaldagi "[bt]" qatorlari (soat javobi baytlari) tekshiriladi.
  */
 final class BtAudioChannel {
-  private static let mediaKey = "veepooWatch.btMediaOnWatch"
   private static let statusNames: [UInt8: String] = [0: "DISCONNECTED", 1: "CONNECTED", 2: "BROADCASTING"]
 
   private let emit: (_ type: String, _ fields: [String: Any]) -> Void
   private let log: (String) -> Void
-  /// Shu ulanishda media kaliti avtomatik o'chirildi yoki foydalanuvchi o'zi tanladi: qayta tegilmaydi.
+  /// Shu ulanishda media kaliti o'chirildi: soatning o'zida qayta yoqilsa, unga qarshi kurashmaymiz.
   private var mediaOffSent = false
+  /// "Qo'ng'iroqlar" holati: keyingi javobda "BT звонок" shunga moslanadi (bir marta).
+  private var wantedCalls: Bool?
 
   init(emit: @escaping (_ type: String, _ fields: [String: Any]) -> Void, log: @escaping (String) -> Void) {
     self.emit = emit
     self.log = log
   }
 
-  /// Foydalanuvchi ilovadan musiqani soatda qoldirganmi ("Soat dinamigi" kartasi).
-  private var mediaOnWatch: Bool { UserDefaults.standard.bool(forKey: Self.mediaKey) }
-
   /// Yangi ulanish: holatni o'qiydi; javobda musiqa soatda yoqiq bo'lsa, `parse` uni o'chiradi.
   func onConnected() {
     mediaOffSent = false
+    wantedCalls = nil
+    read()
+  }
+
+  /// Ulanishda soatdagi "Phone" kaliti o'qildi: "BT звонок" boshqacha bo'lsa moslanadi.
+  func follow(calls: Bool) {
+    wantedCalls = calls
     read()
   }
 
@@ -45,11 +51,11 @@ final class BtAudioChannel {
     send([0xBD, 0x02], op: "read")
   }
 
-  /// [call] — qo'ng'iroqda soat orqali gaplashish, [media] — musiqa soat dinamigidan. Musiqa tanlovi saqlanadi.
-  func set(call: Bool, media: Bool) {
-    UserDefaults.standard.set(media, forKey: Self.mediaKey)
+  /// Qo'ng'iroqda soat orqali gaplashish [calls] ga qarab, musiqa telefonda.
+  func set(calls: Bool) {
     mediaOffSent = true
-    send([0xBD, 0x01, call ? 0x01 : 0x00, media ? 0x01 : 0x00, 0x01], op: "set")
+    wantedCalls = nil
+    send([0xBD, 0x01, calls ? 0x01 : 0x00, 0x00, 0x01], op: "set")
   }
 
   private func send(_ head: [UInt8], op: String) {
@@ -112,9 +118,12 @@ final class BtAudioChannel {
       "media": media,
       "paired": b[6] == 1,
     ])
-    // Bir ulanishda bir marta: foydalanuvchi soatning o'zida musiqani qayta yoqsa, unga qarshi kurashmaymiz.
-    guard btOpen, media, !mediaOffSent, !mediaOnWatch else { return }
-    mediaOffSent = true
-    send([0xBD, 0x01, 0x01, 0x00, 0x01], op: "set")
+    let calls = wantedCalls
+    wantedCalls = nil
+    if let calls = calls, calls != btOpen {
+      set(calls: calls)
+    } else if btOpen, media, !mediaOffSent {
+      set(calls: true)
+    }
   }
 }

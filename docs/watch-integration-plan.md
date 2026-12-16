@@ -11,7 +11,7 @@ Belgilar: **[tasdiqlangan]** SDK faylidan yoki header'dan to'g'ridan-to'g'ri o'q
 | # | Qaror | Sabab |
 |---|---|---|
 | 1 | **Native SDK'lar**: Android `vpprotocol-2.3.95.15.aar`, iOS `VeepooBleSDK.framework 2.2.112.15`. Ikkalasi bitta lokal Expo moduli (`modules/veepoo-watch`) ichida | Soatga bildirishnoma yuborish uni-app JS SDK'da yo'q |
-| 2 | **Android: soatga faqat o'zimiz yozgan bildirishnomalar** (2026-12-16): rutina eslatmalari (`sendNotification`) va qo'ng'iroqlar (`CallBridge`). Boshqa ilovalarniki (Telegram, SMS ...) uzatilmaydi va soatdagi bildirishnoma kalitlariga tegilmaydi. **iPhone:** hammasini iPhone o'zi uzatadi (ANCS), soat har ulanganda undagi hamma turlar yoqiladi (`hooks/use-notify-defaults.ts`) | Foydalanuvchi qarori. Sabab: Android'da buning uchun `NotificationListenerService` kerak, Play Protect esa bunday APK'ni Telegram, brauzer yoki fayl menejeri orqali o'rnatishda bloklaydi ("enhanced fraud protection"). Tarix: 2026-12-14 faqat Telegram/Instagram (commit `d8d7fe9`), 2026-12-15 hamma ilovalar (commit qilinmagan), 2026-12-16 butunlay olib tashlandi |
+| 2 | **Soatda faqat qo'ng'iroqlar, Telegram, WhatsApp va Instagram** (2026-12-16): "Soat" → "Bildirishnomalar" kartasidagi kalitlar (`notify-card.tsx`), ikkala platformada bir xil; ilova ularni o'zi yoqmaydi, soatdagi qolgan kalitlarga tegmaydi. **iPhone** xabarni o'zi uzatadi (ANCS), shuning uchun u yerda boshqa ilovalarniki ham keladi, agar soatdagi kaliti yoqiq bo'lsa. **Android'da** ilova uzatadi: `WatchNotifyListener.kt` faqat shu uchta ilovanikini o'qiydi ("Bildirishnomalarga kirish" ruxsati kartada so'raladi), `WatchController.forwardNotification` kaliti yoqiqlarini yuboradi. Rutina eslatmalari (`sendNotification`, soatdagi "Boshqa ilovalar" kaliti) va qo'ng'iroqlar (`CallBridge`) alohida | Foydalanuvchi qarori. Diqqat: `NotificationListenerService` bor APK'ni Play Protect Telegram, brauzer yoki fayl menejeri orqali o'rnatishda bloklashi mumkin ("enhanced fraud protection"); foydalanuvchi buni hal qilganini aytdi. Tarix: 2026-12-14 faqat Telegram/Instagram (commit `d8d7fe9`), 2026-12-15 hamma ilovalar (commit qilinmagan), 2026-12-16 ertalab olib tashlandi, shu kuni uchta ilova bilan qaytarildi |
 | 3 | **Do'konga chiqariladi** (Google Play + App Store) | Foydalanuvchi qarori. Ruxsatlar va foreground servis do'kon talablariga mos bo'lishi shart |
 | 4 | **iOS kodi hozir yoziladi, lekin sinalmaydi.** iOS alohida bosqichda tekshiriladi | Foydalanuvchida hozircha Apple akkaunt/iPhone yo'q |
 | 5 | Web build maqsad emas | Foydalanuvchi qarori. Modul web'da yiqilmasligi uchun bo'sh stub bo'ladi (3-bo'lim, `index.web.ts`) |
@@ -205,7 +205,7 @@ Yostiqchali bosim: `VPCuffBPTestData` maydonlari `sbpValue`, `dbpValue`, `status
 
 ---
 
-## 7. Bildirishnomalar (faqat o'zimiz yozgan)
+## 7. Bildirishnomalar (o'zimiz yozgan; boshqa ilovalarniki: 2-qaror)
 
 ### 7.1 Turlari (2026-11-09: "optimalini qil" asosida belgilandi)
 
@@ -226,7 +226,7 @@ Qoidalar (spam bo'lmasligi uchun):
 
 - `sendSocialMsgContent(w, ContentSocailSetting(ESocailMsg, title, content))`.
 - `ESocailMsg` ichida hujjatda yo'q **`APP_CUSTOM_MSG`** bor (AAR'da topildi, shuningdek `ZALO`, `VIBER`). Avval `APP_CUSTOM_MSG` bilan sinaymiz, soatda chiqmasa hujjatlashtirilgan **`OTHER`** ga o'tamiz **[?]**.
-- Soat tomonda "boshqa xabarlar" kaliti yoqiq bo'lishi kerak: `FunctionSocailMsgData.other` ni `settingSocialMsg` bilan `SUPPORT_OPEN` qilamiz va avval `readSocialMsg` bilan soat qo'llab-quvvatlashini tekshiramiz (`UNSUPPORT` bo'lsa, UI'da yashiramiz).
+- Soat tomonda "boshqa xabarlar" kaliti yoqiq bo'lishi kerak (2026-12-16 dan ilova uni o'zi yoqmaydi: o'chiq bo'lsa Rejam ogohlantiradi, `watch-notify-card.tsx`). Kalit `FunctionSocailMsgData.other`, `settingSocialMsg` bilan yoziladi; avval `readSocialMsg` bilan soat qo'llab-quvvatlashini tekshiramiz (`UNSUPPORT` bo'lsa, UI'da yashiramiz).
 - Sarlavha/matn uzunlik chegarasi **[?]**, sinovda aniqlanadi.
 - Ilova yopiq bo'lsa: ulanish foreground servisda (`connectedDevice` turi) turadi. **Majburiy** (qaror 8): soat ulangach servis ishga tushadi, doimiy bildirishnoma ko'rinadi ("Soat bilan ulangan"). Android 14+ da `FOREGROUND_SERVICE_CONNECTED_DEVICE` ruxsati va Play Console'da foreground servis turini asoslash kerak. Batafsil 7.6.
 - Soat bilan aloqa bo'lmaganda `plan` bildirishnomasi yuborilmaydi (o'tkazib yuboriladi, navbatga qo'yilmaydi: kech kelgan "o'lchov 2 daqiqadan keyin" ma'nosiz). O'lchov esa soatning o'zida baribir bajariladi, natija keyin sinxronlanadi.

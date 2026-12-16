@@ -5,7 +5,7 @@ Haqiqiy qo'ng'iroqlar uchun kalit yozildi, **soatda sinalmagan**.
 
 ## Qayerda
 
-- UI: "Soat" sahifasi (`/watch`) → "Qo'ng'iroqlar soatda" kartasi (`src/features/watch/components/call-forward-card.tsx`).
+- UI: "Soat" sahifasi (`/watch`) → "Bildirishnomalar" kartasi → "Qo'ng'iroqlar" qatori (`src/features/watch/components/notify-card.tsx`, `useCallRow`; 2026-12-16 gacha alohida karta edi). Android'da qator uzatishni yoqadi va soatdagi "Phone" kalitini yozadi; iPhone'da faqat soatdagi kalit.
 - JS: `src/shared/watch/call-forward.ts` — ruxsatlar, kalit, holat.
 - Native: `CallBridge.kt` (telefon holati, tugmalar), `WatchController.kt` ("qo'ng'iroq" bo'limi).
 - Sinov tugmalari: dev panel → "Qo'ng'iroq (sinov)".
@@ -25,16 +25,21 @@ Haqiqiy qo'ng'iroqlar uchun kalit yozildi, **soatda sinalmagan**.
    - `appAnswerCall` → `acceptRingingCall()`.
    Natija `callAction {action, ok}` hodisasida (jurnal).
 
-## Ovoz: qo'ng'iroq soatda, musiqa telefonda (2026-12-08)
+## Ovoz: audio aloqa faqat qo'ng'iroq uchun (2026-12-16)
 
-- Veepoo SDK soatning klassik Bluetooth'iga o'zi ulanadi (`setAutoConnectBTBySdk`, standart `true`) va telefonni
-  soatga HFP (qo'ng'iroq) bilan birga A2DP (media) orqali ham ulaydi. Shu sababli musiqa soat dinamigidan chiqardi.
-- Foydalanuvchi qarori: qo'ng'iroq soatda (soat mikrofoni/dinamigi), musiqa telefonda.
-- `WatchController.kt` ("musiqa telefonda" bo'limi): ulanishdan 2 s keyin `readBTInfo`; soatdagi media kaliti
-  (`BTInfo.isAudioOpen`) yoqiq bo'lsa `setBTStatus(true, true, false, false)` (BT va avto-ulanish yoqiq qoladi).
-  Ulanish boshiga bir marta; holat jurnalda `btInfo` hodisasida.
+- Foydalanuvchi qarori: soat telefonga audio orqali faqat qo'ng'iroq uchun ulanadi va faqat "Bildirishnomalar" →
+  "Qo'ng'iroqlar" yoqiq bo'lsa. Musiqa doim telefonda. Alohida "Soat dinamigi" kartasi olib tashlandi (2026-12-08 dan bor edi).
+- Sabab: Veepoo SDK soatning klassik Bluetooth'iga o'zi ulanadi (`setAutoConnectBTBySdk`, standart `true`) va telefonni
+  soatga HFP (qo'ng'iroq) bilan birga A2DP (media) orqali ham ulaydi, musiqa soat dinamigidan chiqardi.
+- Moslash ("BT звонок" = kalit, "Медиа-аудио" = o'chiq): kalit bosilganda va har ulanishda bir marta.
+  - Android (`WatchController.kt`): `setCallForwarding` → `writeCallAudio`; ulanishdan 2 s keyin `syncCallAudio` → `onBtInfo`.
+    Kalit yoqiq deb ilovadagi uzatish ham, soatdagi "Phone" ham yoqiq bo'lsa hisoblanadi (`callsOn`).
+  - iOS (`BtAudioChannel.swift`, xom `0xBD` kadrlar): `setNotifySwitch("call")` → `set(calls:)`; ulanishdan 3 s keyin soatdagi
+    "Phone" o'qiladi → `follow(calls:)`.
+- Yoqiq, lekin 10 s ichida audio aloqa bo'lmasa, qator ostida "telefonning Bluetooth sozlamalarida ulang" chiqadi
+  (`hooks/use-call-pairing.ts`).
 - Ilova kalitni o'chirgach ham musiqa soatda chiqsa: Android sozlamalari → Bluetooth → soat → "Media audio" ni o'chirish.
-- iOS'da qilinmagan.
+- Soatda sinalmagan.
 
 ## Cheklovlar [?]
 

@@ -18,8 +18,6 @@ import { missingNativeFunctions } from "@/shared/watch/measure";
 import { FEATURE_KEYS, isAutoMeasureSupported, type WatchFeatureKey } from "@/shared/watch/watch-info";
 import { BatteryIndicator } from "@/widgets/app-header/battery-indicator";
 
-import { BtAudioCard } from "./components/bt-audio-card";
-import { CallForwardCard } from "./components/call-forward-card";
 import { HealthMonitorCard } from "./components/health-monitor-card";
 import { NotifyCard } from "./components/notify-card";
 import { WatchDevPanel } from "./WatchDevPanel";
@@ -145,12 +143,8 @@ export function FeatureWatch() {
         <CusButton title={t("watchInfo.dials.open")} disabled={!ready} onPress={() => router.push("/watch/dials")} />
       </CusCard>
 
-      {/* Telefon qo'ng'iroqlarini soatga uzatish (faqat Android: ilova uzatadi) */}
-      <CallForwardCard connected={ready} />
-      {/* iPhone: telefonda chiqqan bildirishnomalar soatda (telefonning o'zi uzatadi) */}
-      <NotifyCard />
-      {/* Soatdagi "Связь" bo'limi: qo'ng'iroqda soat orqali gaplashish va musiqa soat dinamigidan */}
-      <BtAudioCard connected={ready} />
+      {/* Soatdagi Notifications kalitlari: qaysi ilovalarning xabarlari soatda ko'rinadi */}
+      <NotifyCard connected={ready} />
 
       {/* Versiya va imkoniyatlar soatdan ulanish paytida keladi: soat avval ulangan bo'lsa, qayta ulash kerak */}
       {ready && info.firmware === null ? (

@@ -175,14 +175,28 @@ class VeepooWatchModule : Module() {
     Function("sendNotification") { title: String, body: String, variant: String ->
       controller().sendNotification(title, body, variant)
     }
+    // Soatdagi Settings → Notifications kalitlari (iOS bilan bir xil): hodisa "notifySwitches"
+    Function("readNotifySwitches") { keys: List<String> -> controller().readNotifySwitches(keys) }
+    Function("setNotifySwitch") { key: String, on: Boolean -> controller().setNotifySwitch(key, on) }
+    // Telefondagi bildirishnomalarni soatga uzatish uchun "Bildirishnomalarga kirish" ruxsati (WatchNotifyListener)
+    Function("getNotifyAccess") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function false
+      WatchNotifyListener.hasAccess(context)
+    }
+    Function("openNotifyAccessSettings") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function false
+      WatchNotifyListener.openAccessSettings(context, appContext.currentActivity)
+    }
 
     // Qo'ng'iroq (sinov bosqichi)
     Function("setCallNotifications") { on: Boolean -> controller().setCallNotifications(on) }
     Function("sendIncomingCall") { name: String, number: String -> controller().sendIncomingCall(name, number) }
     Function("endIncomingCall") { controller().endIncomingCall() }
-    // Soatning klassik Bluetooth'i: qo'ng'iroqda soat orqali gaplashish va musiqa soat dinamigidan
+    // Soatning klassik Bluetooth'i (qo'ng'iroqda soat orqali gaplashish) holati; uni "Qo'ng'iroqlar" kaliti boshqaradi
     Function("readBtInfo") { controller().readBtInfo() }
-    Function("setBtSwitches") { call: Boolean, media: Boolean -> controller().setBtSwitches(call, media) }
+    // Diagnostika (sinov paneli): soatning xom kadrlari
+    Function("setRawLog") { on: Boolean -> controller().setRawLog(on) }
+    Function("sendRaw") { hex: String -> controller().sendRaw(hex) }
     // Faollik: bugungi qadam/kkal/masofa va soatga shaxsiy ma'lumot + maqsadlar
     Function("readSteps") { controller().readSteps() }
     Function("readSleep") { controller().readSleep() }

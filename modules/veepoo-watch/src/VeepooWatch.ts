@@ -122,16 +122,21 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
   /** Soatdagi "qo'ng'iroq eslatmasi" kaliti. Javob "socialSwitch" hodisasida (`phone`). */
   setCallNotifications(on: boolean): void;
   /**
-   * Soatdagi bildirishnoma kalitlari — qaysi turlar soatda ko'rinadi. `keys`: call, sms, telegram, whatsapp, ..., other
-   * (ro'yxat: src/shared/watch/notify-switches.ts). Hodisa "notifySwitches": har kalit uchun `{op: "item", key, state}`
-   * (SUPPORT_OPEN | SUPPORT_CLOSE | UNSUPPORT | UNKONW), oxirida `{op: "read"}` yoki `{op: "readFailed"}`. Faqat iOS
-   * (Android'da ilova boshqa ilovalarning bildirishnomalarini soatga uzatmaydi).
+   * Soatdagi Settings → Notifications kalitlari — qaysi turlar soatda ko'rinadi. `keys`: call, sms, telegram, whatsapp, ...,
+   * other (ro'yxat: src/shared/watch/notify-switches.ts). Hodisa "notifySwitches": har kalit uchun
+   * `{op: "item", key, state}` (SUPPORT_OPEN | SUPPORT_CLOSE | UNSUPPORT | UNKONW), oxirida `{op: "read"}` yoki
+   * `{op: "readFailed"}`; iOS'da o'qish cho'zilsa `{op: "wait"}`. Eski build'da yo'q.
    */
   readNotifySwitches?(keys: string[]): void;
-  /** Bitta kalit. Hodisa "notifySwitches" `{op: "set" | "setFailed", key, state}`. */
+  /** Bitta kalit (avval o'qilgan bo'lishi kerak). Hodisa "notifySwitches" `{op: "set" | "setFailed", key, state}`. */
   setNotifySwitch?(key: string, on: boolean): void;
-  /** Bir nechta kalit bitta buyruqda (soat qo'llamaydiganlari tashlab ketiladi). Hodisa "notifySwitches" `{op: "batch", ok}`. */
-  setNotifySwitches?(on: string[], off: string[]): void;
+  /**
+   * Android: "Bildirishnomalarga kirish" ruxsati berilganmi. Busiz Telegram, WhatsApp, Instagram xabarlari soatga uzatilmaydi
+   * (WatchNotifyListener.kt). iOS'da va eski build'da yo'q.
+   */
+  getNotifyAccess?(): boolean;
+  /** Android: shu ruxsat oynasi (Android 11+ da to'g'ridan-to'g'ri ilovaniki). Ochilsa — true. */
+  openNotifyAccessSettings?(): boolean;
   /**
    * Soatga kiruvchi qo'ng'iroqni ko'rsatadi (sinov). Hodisalar: "callSent"; soatdagi tugmalar —
    * "phoneControl" {action: "reject" | "silence" | "answer"}.
@@ -141,16 +146,17 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
   endIncomingCall(): void;
 
   /**
-   * Soatning klassik Bluetooth'i (soatdagi "Связь" bo'limi). Hodisa "btInfo": `{op: "read" | "set" | "report",
-   * supported: true, status: "CONNECTED" | "DISCONNECTED" | "BROADCASTING", btOpen, autoConnect, media, paired}`,
-   * `{op: "readFailed" | "setFailed"}` yoki `{op: "unsupported", supported: false}`. Eski build'da yo'q.
+   * Soatning klassik Bluetooth'i (soatdagi "Связь" bo'limi): qo'ng'iroqda soat orqali gaplashish. Hodisa "btInfo":
+   * `{op: "read" | "set" | "report", supported: true, status: "CONNECTED" | "DISCONNECTED" | "BROADCASTING", btOpen,
+   * autoConnect, media, paired}`, `{op: "readFailed" | "setFailed"}` yoki `{op: "unsupported", supported: false}`.
+   * Yozish alohida yo'q: native uni "Qo'ng'iroqlar" kalitiga o'zi moslaydi (Android — `setCallForwarding`, iOS —
+   * `setNotifySwitch("call")`, ikkalasida har ulanishda ham), musiqa doim telefonda. Eski build'da yo'q.
    */
   readBtInfo?(): void;
-  /**
-   * `call` — qo'ng'iroqda soat dinamigi va mikrofoni orqali gaplashish ("BT звонок"), `media` — musiqa soat
-   * dinamigidan ("Медиа-аудио"). Musiqa tanlovi native'da saqlanadi: o'chiq bo'lsa, soat har ulanganda o'chiriladi.
-   */
-  setBtSwitches?(call: boolean, media: boolean): void;
+  /** Diagnostika (Android): soatdan kelgan xom kadrlar, hodisa "raw" {hex}. Sinov paneli: raw-probe.ts. */
+  setRawLog?(on: boolean): void;
+  /** Diagnostika (Android): xom kadr yozish, hex. */
+  sendRaw?(hex: string): void;
 
   /**
    * Haqiqiy qo'ng'iroqlarni soatga uzatish (kalit saqlanadi, ilova qayta ochilganda ham yoqiq qoladi).
@@ -200,11 +206,14 @@ declare class VeepooWatchModule extends NativeModule<VeepooWatchEvents> {
    * Avto-o'lchash kalitlari (intervalsiz): S105/E500 intervalli `readAutoMeasure` ni qo'llamaydi, lekin shu kalitlarni biladi.
    * Hodisa "autoSwitches": `{status, heartRate, bloodPressure, hrv, temperature, bloodGlucose, bloodComponent, stress,
    * scientificSleep}` — `status` READ_SUCCESS | SETTING_SUCCESS | FAIL | UNKNOW (iOS: SETTING_FAIL), qolganlari
-   * `EFunctionStatus` nomi (SUPPORT_OPEN | SUPPORT_CLOSE | UNSUPPORT). iOS yozishdan keyin faqat o'zgargan kalitni yuboradi.
+   * `EFunctionStatus` nomi (SUPPORT_OPEN | SUPPORT_CLOSE | UNSUPPORT). iOS yozishdan keyin faqat o'zgargan kalitni yuboradi,
+   * `bloodPressure` va `hrv` ni o'qimaydi; o'qishda status yana READ_WAIT (soat kunlik ma'lumotni uzatyapti, kutilsin) va
+   * READ_FAIL (birorta kalit o'qilmadi) bo'ladi.
    */
   readAutoSwitches(): void;
   /**
-   * `key`: heartRate | bloodPressure | hrv | temperature | bloodGlucose | bloodComponent | stress | scientificSleep.
+   * `key`: heartRate | temperature | bloodGlucose | bloodComponent | stress | scientificSleep; faqat Android'da yana
+   * bloodPressure | hrv.
    * Avval `readAutoSwitches` kerak; Android'da har yozishdan keyin ham (SDK buyruqni oxirgi o'qilgan holatdan quradi).
    */
   setAutoSwitch(key: string, on: boolean): void;

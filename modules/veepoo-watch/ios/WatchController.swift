@@ -315,11 +315,22 @@ final class WatchController {
     lastDataSync = nil
     emitConn("ready")
     emitDeviceInfo()
-    // SDK ulanishdagi o'z buyruqlarini tugatgach: musiqa kaliti telefonda qolishi uchun (BtAudioChannel).
+    // SDK ulanishdagi o'z buyruqlarini tugatgach: musiqa telefonda, soat orqali gaplashish esa soatdagi "Phone" kalitiga
+    // qarab (BtAudioChannel).
     let token = session
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
       guard let self = self, self.ready, self.session == token else { return }
       self.btAudio.onConnected()
+      self.readSwitches(
+        [(key: "call", raw: 2)],
+        alive: { [weak self] in self?.ready == true && self?.session == token },
+        read: { [weak self] raw, reply in self?.messageSwitch(raw, state: 0, timeout: 3, reply) },
+        item: { [weak self] _, result in
+          if result == 1 || result == 2 { self?.btAudio.follow(calls: result == 1) }
+        },
+        wait: {},
+        done: { _ in }
+      )
     }
   }
 
@@ -329,12 +340,6 @@ final class WatchController {
     btAudio.read()
   }
 
-  func setBtSwitches(call: Bool, media: Bool) {
-    guard requireReady("setBtSwitches") else { return }
-    btAudio.set(call: call, media: media)
-  }
-
-  /// Android'dagi "pwd" va "features" hodisalari: versiyalar va imkoniyatlar (watch-info.ts yig'adi).
   private func emitDeviceInfo() {
     guard let m = model else { return }
     emitData("pwd", [
@@ -1218,33 +1223,107 @@ final class WatchController {
     }
   }
 
-  /// Avto-o'lchash kalitlari (JS kaliti → VPSettingBaseFunctionSwitchType raqami). "scientificSleep" (soatdagi Scientific
+  /// Avto-o'lchash kalitlari (JS kaliti → VPSettingBaseFunctionSwitchType raqami): faqat "Salomatlik nazorati" kartasidagi
+  /// oltitasi — har biri alohida buyruq, ortiqchasi kartani kechiktiradi. "scientificSleep" (soatdagi Scientific
   /// Sleep) — 17, VPSettingAutomaticPPGTest: SDK izohiga ko'ra 18 (VPSettingAccurateSleep) hozircha ishlamaydi, uyquni shu
   /// kalit boshqaradi.
   private static let autoSwitchTypes: [(key: String, raw: Int)] = [
-    ("heartRate", 5), ("bloodPressure", 6), ("hrv", 13), ("temperature", 24), ("bloodGlucose", 27), ("bloodComponent", 31),
-    ("stress", 29), ("scientificSleep", 17),
+    ("heartRate", 5), ("temperature", 24), ("scientificSleep", 17), ("bloodGlucose", 27), ("stress", 29),
+    ("bloodComponent", 31),
   ]
+  /// Har yangi o'qishda oshadi: eski o'qishning davomi to'xtaydi.
+  private var autoReadToken = 0
 
-  /// Bitta kalitni o'qiydi/yozadi. VPSettingFunctionState: 0 o'qish, 1 yoqish, 2 o'chirish.
-  /// Javob (VPSettingFunctionCompleteState): 1 yoqiq, 2 o'chiq, 3 xato, 0 noma'lum (soatda yo'q).
-  private func baseSwitch(_ raw: Int, state: Int, _ done: @escaping (Int) -> Void) {
-    guard let type = VPSettingBaseFunctionSwitchType(rawValue: raw),
-          let setting = VPSettingFunctionState(rawValue: state) else { return done(0) }
-    var answered = false
-    pm?.veepooSDKSettingBaseFunctionType(type, settingState: setting, complete: { result in
-      DispatchQueue.main.async {
+  // SDK kalit buyruqlarini parallel bajarmaydi, "Soat" sahifasida esa ikki karta (Health monitor va Notifications) bir vaqtda
+  // o'qiydi: hamma o'qish va yozish shu navbatdan bittalab o'tadi. Yozish (foydalanuvchi bosdi) navbatning boshiga qo'yiladi.
+  private var switchJobs: [() -> Void] = []
+  private var switchBusy = false
+
+  private func runNextSwitch() {
+    guard !switchBusy, !switchJobs.isEmpty else { return }
+    switchBusy = true
+    let job = switchJobs.removeFirst()
+    job()
+  }
+
+  /// [send] buyruqni yuboradi va javobini beradi. [timeout] soniyada javob kelmasa natija 3: soatda funksiya yo'q yoki soat
+  /// band, qaysi biri ekani noma'lum.
+  private func switchCommand(
+    first: Bool, timeout: Double, send: @escaping (@escaping (Int) -> Void) -> Void, done: @escaping (Int) -> Void
+  ) {
+    let job: () -> Void = { [weak self] in
+      var answered = false
+      let finish: (Int) -> Void = { result in
         guard !answered else { return }
         answered = true
-        done(Int(result.rawValue))
+        done(result)
+        self?.switchBusy = false
+        self?.runNextSwitch()
       }
-    })
-    // Soatda funksiya bo'lmasa javob kelmasligi mumkin.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-      guard !answered else { return }
-      answered = true
-      done(0)
+      send(finish)
+      DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(3) }
     }
+    if first { switchJobs.insert(job, at: 0) } else { switchJobs.append(job) }
+    runNextSwitch()
+  }
+
+  /// Kalitlarni birma-bir o'qiydi. Ulanishda kunlik ma'lumot ham o'qiladi (2 daqiqagacha) va soat kalitga javob bermasligi
+  /// mumkin: javobsizlari o'sha o'qish tugagach yana bir marta so'raladi. [wait] — hali o'qilmoqda (JS kutishda davom etadi),
+  /// [item] — kalitning yakuniy natijasi, [done] — o'qilgan kalitlar soni (-1: aloqa uzildi yoki yangi o'qish boshlandi).
+  private func readSwitches(
+    _ keys: [(key: String, raw: Int)],
+    alive: @escaping () -> Bool,
+    read: @escaping (Int, @escaping (Int) -> Void) -> Void,
+    item: @escaping (String, Int) -> Void,
+    wait: @escaping () -> Void,
+    done: @escaping (Int) -> Void
+  ) {
+    var rest = keys
+    var missed: [(key: String, raw: Int)] = []
+    var known = 0
+    var retried = false
+    func next() {
+      guard alive() else { return done(-1) }
+      if let one = rest.first {
+        rest.removeFirst()
+        read(one.raw) { result in
+          if result == 3 && !retried {
+            missed.append(one)
+            wait()
+          } else {
+            if result != 3 { known += 1 }
+            item(one.key, result)
+          }
+          next()
+        }
+        return
+      }
+      if !missed.isEmpty {
+        if !dataSyncWaiters.isEmpty {
+          wait()
+          DispatchQueue.main.asyncAfter(deadline: .now() + 2) { next() }
+          return
+        }
+        retried = true
+        rest = missed
+        missed = []
+        return next()
+      }
+      done(known)
+    }
+    next()
+  }
+
+  /// Bitta kalitni o'qiydi/yozadi. VPSettingFunctionState: 0 o'qish, 1 yoqish, 2 o'chirish.
+  /// Javob (VPSettingFunctionCompleteState): 1 yoqiq, 2 o'chiq, 3 xato yoki soat javob bermadi, 0 soatda yo'q.
+  private func baseSwitch(_ raw: Int, state: Int, timeout: Double = 4, _ done: @escaping (Int) -> Void) {
+    guard let type = VPSettingBaseFunctionSwitchType(rawValue: raw),
+          let setting = VPSettingFunctionState(rawValue: state) else { return done(0) }
+    switchCommand(first: state != 0, timeout: timeout, send: { [weak self] reply in
+      self?.pm?.veepooSDKSettingBaseFunctionType(type, settingState: setting, complete: { result in
+        DispatchQueue.main.async { reply(Int(result.rawValue)) }
+      })
+    }, done: done)
   }
 
   private func switchName(_ result: Int) -> String {
@@ -1256,22 +1335,25 @@ final class WatchController {
     }
   }
 
-  /// "autoSwitches" {status, heartRate, bloodPressure, hrv, temperature, bloodGlucose, bloodComponent, stress, scientificSleep}.
-  /// SDK buyruqlarni parallel bajarmaydi: kalitlar ketma-ket o'qiladi.
+  /// "autoSwitches" {status, heartRate, temperature, scientificSleep, bloodGlucose, stress, bloodComponent}: status
+  /// READ_WAIT — hali o'qilmoqda, READ_SUCCESS, READ_FAIL — birorta kalit ham o'qilmadi ([readSwitches]).
   func readAutoSwitches() {
     guard requireReady("readAutoSwitches") else { return }
-    var out: [String: Any?] = ["status": "READ_SUCCESS"]
-    var index = 0
-    func next() {
-      guard index < Self.autoSwitchTypes.count else { return emitData("autoSwitches", out) }
-      let item = Self.autoSwitchTypes[index]
-      index += 1
-      baseSwitch(item.raw, state: 0) { [weak self] result in
-        out[item.key] = self?.switchName(result)
-        next()
+    autoReadToken += 1
+    let token = autoReadToken
+    var out: [String: Any?] = [:]
+    readSwitches(
+      Self.autoSwitchTypes,
+      alive: { [weak self] in self?.ready == true && self?.autoReadToken == token },
+      read: { [weak self] raw, reply in self?.baseSwitch(raw, state: 0, timeout: 3, reply) },
+      item: { [weak self] key, result in out[key] = self?.switchName(result) },
+      wait: { [weak self] in self?.emitData("autoSwitches", ["status": "READ_WAIT"]) },
+      done: { [weak self] known in
+        guard known >= 0 else { return }
+        out["status"] = known > 0 ? "READ_SUCCESS" : "READ_FAIL"
+        self?.emitData("autoSwitches", out)
       }
-    }
-    next()
+    )
   }
 
   func setAutoSwitch(key: String, on: Bool) {
@@ -1529,20 +1611,11 @@ final class WatchController {
     guard let type = VPSettingMessageSwitchType(rawValue: raw), let setting = VPSettingFunctionState(rawValue: state) else {
       return done(0)
     }
-    var answered = false
-    pm?.veepooSDKSettingMessageType(type, settingState: setting, complete: { result in
-      DispatchQueue.main.async {
-        guard !answered else { return }
-        answered = true
-        done(Int(result.rawValue))
-      }
-    })
-    // Soatda bu tur bo'lmasa javob kelmasligi mumkin.
-    DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
-      guard !answered else { return }
-      answered = true
-      done(0)
-    }
+    switchCommand(first: state != 0, timeout: timeout, send: { [weak self] reply in
+      self?.pm?.veepooSDKSettingMessageType(type, settingState: setting, complete: { result in
+        DispatchQueue.main.async { reply(Int(result.rawValue)) }
+      })
+    }, done: done)
   }
 
   func readNotificationSwitches() {
@@ -1575,8 +1648,8 @@ final class WatchController {
     }
   }
 
-  // Soatdagi bildirishnoma kalitlari: iPhone qaysi ilovalarning bildirishnomalarini uzatsa ham, soat faqat yoqiq turlarni
-  // ko'rsatadi (ilova hammasini yoqadi). Kalit nomlari JS bilan umumiy (src/shared/watch/notify-switches.ts).
+  // "Bildirishnomalar" kartasi: soatdagi Settings → Notifications. iPhone qaysi ilovalarning bildirishnomalarini uzatsa ham,
+  // soat faqat yoqiq turlarni ko'rsatadi. Kalit nomlari JS bilan umumiy (src/shared/watch/notify-switches.ts).
 
   /// JS kaliti → VPSettingMessageSwitchType raqami (SDK VPPublicDefine.h). 20 dan boshlab SDK'ning "ikkinchi paketi".
   private static let notifyTypes: [String: Int] = [
@@ -1586,32 +1659,31 @@ final class WatchController {
     "messenger": 25,
   ]
 
-  /// Kalitlarni ketma-ket o'qiydi (SDK buyruqlarni parallel bajarmaydi). Hodisa "notifySwitches": har kalit uchun
-  /// {op: "item", key, state}, oxirida {op: "read"}. Soat javob bermagan tur "UNSUPPORT" deb hisoblanadi.
+  /// Hodisa "notifySwitches": har kalit uchun {op: "item", key, state}, oxirida {op: "read"} yoki {op: "readFailed"};
+  /// o'qish cho'zilsa {op: "wait"} ([readSwitches]). Soat javob bermagan tur "UNKONW".
   func readNotifySwitches(keys: [String]) {
     guard requireReady("readNotifySwitches") else {
       emitData("notifySwitches", ["op": "readFailed"])
       return
     }
-    var index = 0
-    func next() {
-      guard ready, index < keys.count else {
-        emitData("notifySwitches", ["op": ready ? "read" : "readFailed"])
-        return
-      }
-      let key = keys[index]
-      index += 1
-      guard let raw = Self.notifyTypes[key] else {
-        emitData("notifySwitches", ["op": "item", "key": key, "state": "UNSUPPORT"])
-        return next()
-      }
-      messageSwitch(raw, state: 0, timeout: 3) { [weak self] result in
-        guard let self = self else { return }
-        self.emitData("notifySwitches", ["op": "item", "key": key, "state": self.switchName(result)])
-        next()
-      }
-    }
-    next()
+    let token = session
+    readSwitches(
+      keys.map { (key: $0, raw: Self.notifyTypes[$0] ?? -1) },
+      alive: { [weak self] in self?.ready == true && self?.session == token },
+      read: { [weak self] raw, reply in
+        // Noma'lum nom (raw -1): soatda yo'q deb hisoblanadi.
+        if raw < 0 {
+          reply(0)
+        } else {
+          self?.messageSwitch(raw, state: 0, timeout: 3, reply)
+        }
+      },
+      item: { [weak self] key, result in
+        self?.emitData("notifySwitches", ["op": "item", "key": key, "state": self?.switchName(result)])
+      },
+      wait: { [weak self] in self?.emitData("notifySwitches", ["op": "wait"]) },
+      done: { [weak self] known in self?.emitData("notifySwitches", ["op": known > 0 ? "read" : "readFailed"]) }
+    )
   }
 
   /// Bitta kalit. Hodisa "notifySwitches" {op: "set", key, state} yoki {op: "setFailed", key, state}.
@@ -1628,51 +1700,8 @@ final class WatchController {
       guard let self = self else { return }
       let ok = result == (on ? 1 : 2)
       self.emitData("notifySwitches", ["op": ok ? "set" : "setFailed", "key": key, "state": self.switchName(result)])
-    }
-  }
-
-  /// Bir nechta kalit bitta buyruqda: SDK soat qo'llamaydigan turlarni o'zi tashlab ketadi (hujjat). Soat har ulanganda
-  /// hamma ilovalar yoqiladi (JS: use-notify-defaults.ts). Hodisa "notifySwitches" {op: "batch", ok}.
-  ///
-  /// SDK metodi ObjC selektori bilan chaqiriladi: uning Swift'dagi nomi (`NSArray` parametri bilan) taxmin qilinmaydi, Mac
-  /// yo'qligida kompilyatsiya xatosi butun build'ni yiqitardi. [?] Javob bloki bitta holat qaytaradi: 4 — bajarildi.
-  func setNotifySwitches(on: [String], off: [String]) {
-    guard requireReady("setNotifySwitches") else {
-      emitData("notifySwitches", ["op": "batch", "ok": false])
-      return
-    }
-    let wanted = on.map { ($0, true) } + off.map { ($0, false) }
-    let models: [VPDeviceMessageTypeModel] = wanted.compactMap { item in
-      guard let raw = Self.notifyTypes[item.0], let type = VPSettingMessageSwitchType(rawValue: raw) else { return nil }
-      let model = VPDeviceMessageTypeModel()
-      model.messageType = type
-      model.setValue(item.1, forKey: "open")
-      return model
-    }
-    let selector = NSSelectorFromString("veepooSDKBatchSettingWithMessageTypeModels:completeBlock:")
-    guard !models.isEmpty, let manager = pm, manager.responds(to: selector), let imp = manager.method(for: selector) else {
-      log("[notify] batch: SDK metodi topilmadi")
-      emitData("notifySwitches", ["op": "batch", "ok": false])
-      return
-    }
-    var answered = false
-    let finish: (Bool) -> Void = { [weak self] ok in
-      guard !answered else { return }
-      answered = true
-      self?.emitData("notifySwitches", ["op": "batch", "ok": ok])
-    }
-    // VPSettingFunctionCompleteState: 0 soatda yo'q, 3 xato, 1/2/4 bajarildi.
-    let complete: @convention(block) (Int) -> Void = { [weak self] result in
-      DispatchQueue.main.async {
-        self?.log("[notify] batch javobi: \(result)")
-        finish(result != 0 && result != 3)
-      }
-    }
-    typealias Batch = @convention(c) (AnyObject, Selector, NSArray, @convention(block) (Int) -> Void) -> Void
-    unsafeBitCast(imp, to: Batch.self)(manager, selector, models as NSArray, complete)
-    DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
-      if !answered { self?.log("[notify] batch: javob kelmadi") }
-      finish(false)
+      // Soat orqali gaplashish faqat "Qo'ng'iroqlar" yoqiq bo'lsa.
+      if ok && key == "call" { self.btAudio.set(calls: on) }
     }
   }
 
